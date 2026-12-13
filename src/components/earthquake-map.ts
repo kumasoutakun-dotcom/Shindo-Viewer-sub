@@ -4,9 +4,7 @@ import type { QuakeEvent } from '../services/types';
 import type { RealtimeIntensityObservation } from '../services/intensity/types';
 import type { KmoniObservationPoint } from '../services/kmoni/observation-points';
 
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const BASE_MAP_DATA_URL = `${import.meta.env.BASE_URL}japan-prefectures.geojson`;
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => {
@@ -15,12 +13,6 @@ function escapeHtml(value: string): string {
     };
     return replacements[character] ?? character;
   });
-}
-
-function observationPointColor(type: string): string {
-  if (type === 'k_NET') return '#c87536';
-  if (type === 'kiK_net') return '#3979b8';
-  return '#858995';
 }
 
 function intensityColor(value: string): string {
@@ -85,13 +77,37 @@ export class EarthquakeMap {
       zoomControl: true,
     });
 
+    const baseMapPane = this.map.createPane('baseMapPane');
+    baseMapPane.style.zIndex = '200';
+    baseMapPane.style.pointerEvents = 'none';
+
     const stationPane = this.map.createPane('kmoniObservationPointPane');
     stationPane.style.zIndex = '390';
 
-    L.tileLayer(TILE_URL, {
-      maxZoom: 18,
-      attribution: TILE_ATTRIBUTION,
-    }).addTo(this.map);
+    void fetch(BASE_MAP_DATA_URL)
+      .then((response) => {
+        if (!response.ok) throw new Error(`Japan boundary data request failed: ${response.status}`);
+        return response.json();
+      })
+      .then((geoJson) => {
+        const map = this.map;
+        if (!map) return;
+        L.geoJSON(geoJson, {
+          pane: 'baseMapPane',
+          attribution: 'Boundaries: Natural Earth (public domain)',
+          interactive: false,
+          style: () => ({
+            color: '#dce4ef',
+            weight: 0.75,
+            opacity: 0.76,
+            fillColor: '#121b27',
+            fillOpacity: 1,
+          }),
+        }).addTo(map);
+      })
+      .catch((error: unknown) => {
+        console.warn('Japan boundary data could not be loaded.', error);
+      });
 
     this.markers.addTo(this.map);
     this.intensityMarkers.addTo(this.map);
