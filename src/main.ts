@@ -152,12 +152,12 @@ app.innerHTML = `
             target="_blank"
             rel="noopener noreferrer"
           >KMONI公式画面を開く <span aria-hidden="true">↗</span></a>
-          ${import.meta.env.DEV ? `
+          ${`
           <div class="kmoni-gif-preview" aria-label="個人用KMONI画像プレビュー">
             <div class="kmoni-preview-heading">
               <div>
-                <p class="eyebrow">LOCAL DEVELOPMENT ONLY</p>
-                <h3>個人用GIFプレビュー</h3>
+                <p class="eyebrow">NIED LIVE IMAGE</p>
+                <h3>KMONI GIFプレビュー</h3>
               </div>
               <span class="status-label muted" id="kmoni-preview-badge">起動待ち</span>
             </div>
@@ -174,7 +174,7 @@ app.innerHTML = `
               <p id="kmoni-preview-message">最新時刻を確認しています。</p>
             </div>
             <p class="source-note">
-              開発環境限定の個人用プレビューです。NIEDの画像を原画像のまま直接読み込みます。画像の保存・中継・色の解析は行いません。
+              GitHub Pagesを含む公開画面に表示します。NIEDの画像を原画像のまま直接読み込みます。画像の保存・中継・色の解析は行いません。
             </p>
           </div>
           ` : ''}
@@ -197,7 +197,7 @@ const store = new AppStore();
 const earthquakeMap = new EarthquakeMap('epicenter-map');
 earthquakeMap.initialize();
 
-if (import.meta.env.DEV) {
+{
   const image = document.querySelector<HTMLImageElement>('#kmoni-preview-image');
   const badge = document.querySelector<HTMLElement>('#kmoni-preview-badge');
   const message = document.querySelector<HTMLElement>('#kmoni-preview-message');
