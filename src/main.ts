@@ -187,6 +187,7 @@ app.innerHTML = `
             <div class="kmoni-preview-meta">
               <span>データ時刻 <time id="kmoni-preview-time">---</time></span>
               <span id="kmoni-overlay-count">観測点データ取得中</span>
+              <span id="kmoni-sampling-status">色取得待機中</span>
             </div>
             <div class="kmoni-image-frame">
               <div id="kmoni-image-stage" class="kmoni-image-stage" hidden>
@@ -204,11 +205,11 @@ app.innerHTML = `
             </div>
             <p id="kmoni-station-detail" class="kmoni-station-detail" aria-live="polite" hidden></p>
             <p class="source-note">
-              NIEDの画像を原画像のまま直接表示します。画像の保存・中継・色の解析は行いません。観測点の位置・画像座標データは <a href="https://github.com/ingen084/kyoshin-monitor-observation-points" target="_blank" rel="noopener noreferrer">ingen084/kyoshin-monitor-observation-points</a> を参照しています（MIT License）。個別地点の色・数値は抽出しません。
+              NIEDの画像を直接表示し、現在表示中の画像色を観測点マーカーの表示色に反映します。観測点の位置・画像座標データは <a href="https://github.com/ingen084/kyoshin-monitor-observation-points" target="_blank" rel="noopener noreferrer">ingen084/kyoshin-monitor-observation-points</a> を参照しています（MIT License）。マーカーの色は画像の表示色を反映したもので、観測点別の公式数値ではありません。
             </p>
           </div>
           <p class="source-note">
-            Shindo Viewer内の観測点別リアルタイム震度は未接続です。公式画像から観測点別の数値は抽出していません。
+            マーカーの色は画像の表示色を反映したもので、観測点別の公式数値ではありません。
           </p>
         </section>
       </div>
@@ -268,11 +269,12 @@ if (stationToggle && stationStatus) {
   const stationOverlay = document.querySelector<SVGSVGElement>('#kmoni-station-overlay');
   const overlayToggle = document.querySelector<HTMLButtonElement>('#kmoni-overlay-toggle');
   const overlayCount = document.querySelector<HTMLElement>('#kmoni-overlay-count');
+  const samplingStatus = document.querySelector<HTMLElement>('#kmoni-sampling-status');
   const stationDetail = document.querySelector<HTMLElement>('#kmoni-station-detail');
 
   if (
     image && badge && message && updatedAt && refreshButton && intensityTab &&
-    accelerationTab && stage && stationOverlay && overlayToggle && overlayCount && stationDetail
+    accelerationTab && stage && stationOverlay && overlayToggle && overlayCount && samplingStatus && stationDetail
   ) {
     const preview = new KmoniGifPreview({
       image,
@@ -286,6 +288,7 @@ if (stationToggle && stationStatus) {
       stationOverlay,
       overlayToggle,
       overlayCount,
+      samplingStatus,
       stationDetail,
     });
     preview.setObservationPoints(loadedKmoniObservationPoints);
