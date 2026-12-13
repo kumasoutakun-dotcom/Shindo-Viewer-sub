@@ -156,7 +156,10 @@ export class KmoniGifPreview {
     this.elements.stationDetail.hidden = false;
   };
 
-  constructor(private readonly elements: KmoniGifPreviewElements) {}
+  constructor(
+    private readonly elements: KmoniGifPreviewElements,
+    private readonly onSampledColors?: (colors: ReadonlyMap<string, string>) => void,
+  ) {}
 
   start(): void {
     if (this.timer !== null) return;
@@ -207,6 +210,10 @@ export class KmoniGifPreview {
     this.overlayRenderKey = '';
     this.renderObservationOverlay();
     this.updateOverlayVisibility();
+    // Station metadata can arrive after the first GIF has loaded.
+    if (this.imageKind === 'jma_s' && this.elements.image.complete && this.elements.image.naturalWidth > 0) {
+      this.sampleObservationColors();
+    }
   }
 
   private selectImageKind(kind: KmoniImageKind): void {
@@ -304,10 +311,12 @@ export class KmoniGifPreview {
     const generation = ++this.samplingGeneration;
     if (!import.meta.env.DEV) {
       this.elements.samplingStatus.textContent = 'ローカル環境限定';
+      this.onSampledColors?.(new Map());
       return;
     }
     if (this.imageKind !== 'jma_s' || !url || this.mappedPoints.length === 0 || !this.samplingContext) {
       this.elements.samplingStatus.textContent = '色取得対象外';
+      if (this.imageKind !== 'jma_s') this.onSampledColors?.(new Map());
       return;
     }
 
@@ -328,15 +337,19 @@ export class KmoniGifPreview {
         context.drawImage(sampler, 0, 0, width, height);
         const pixels = context.getImageData(0, 0, width, height).data;
         let sampled = 0;
+        const sampledColors = new Map<string, string>();
         this.mappedPoints.forEach((entry, index) => {
           const marker = this.markerElements[index];
           const x = Math.floor(entry.x), y = Math.floor(entry.y);
           if (!marker || x < 0 || y < 0 || x >= width || y >= height) return;
           const offset = (y * width + x) * 4;
           if (pixels[offset + 3] === 0) return;
-          marker.setAttribute('fill', `rgb(${pixels[offset]}, ${pixels[offset + 1]}, ${pixels[offset + 2]})`);
+          const color = `rgb(${pixels[offset]}, ${pixels[offset + 1]}, ${pixels[offset + 2]})`;
+          marker.setAttribute('fill', color);
+          sampledColors.set(entry.point.code, color);
           sampled += 1;
         });
+        this.onSampledColors?.(sampledColors);
         this.elements.samplingStatus.textContent = `画像色反映 ${sampled.toLocaleString('ja-JP')}地点（ローカル）`;
       } catch (error) {
         console.warn('KMONI image pixel sampling failed.', error);
