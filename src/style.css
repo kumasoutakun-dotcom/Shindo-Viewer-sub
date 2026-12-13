@@ -519,3 +519,153 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 24px
   .kmoni-preview-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .kmoni-preview-actions > button { min-width: 0; padding-inline: 7px; }
 }
+
+
+/* Observation dashboard layout */
+:root {
+  color: #e6edf6;
+  background: #080d14;
+  color-scheme: dark;
+}
+body { background: #080d14; color: #e6edf6; }
+.top-app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  min-height: 58px;
+  padding: 8px clamp(12px, 2vw, 28px);
+  background: #0d141e;
+  border-bottom: 1px solid #263344;
+}
+.brand-mark { background: #26364b; color: #e6edf6; border-radius: 10px; }
+.brand-title { color: #f1f5fa; }
+.brand-subtitle, .eyebrow { color: #8d9caf; }
+.connection-pill { background: #182331; color: #c4cfdd; }
+.clock { color: #f1f5fa; }
+.dashboard {
+  width: min(1800px, 100%);
+  padding: 16px clamp(10px, 1.6vw, 24px) 18px;
+}
+.welcome { margin: 0 0 12px; align-items: center; }
+.welcome h1 { font-size: clamp(18px, 2vw, 25px); color: #f1f5fa; }
+.welcome-copy { margin-top: 4px; color: #9aa8b9; }
+.live-indicator { color: #aebdce; }
+.panel {
+  padding: 15px;
+  border-radius: 12px;
+  background: #111a26;
+  border: 1px solid #263548;
+  color: #e6edf6;
+}
+.alert-panel {
+  margin-bottom: 12px;
+  background: #172235;
+  border-color: #344763;
+}
+.alert-panel.has-warning { background: #321c1b; border-color: #8d4a40; }
+.alert-panel.has-cancel { background: #1a2029; border-color: #394452; }
+.section-heading { align-items: center; }
+h2, .kmoni-preview-heading h3 { color: #edf3fa; }
+.status-label, .count-label { background: #26364a; color: #d0dbea; }
+.status-label.muted, .count-label { background: #202c3b; color: #aab8c9; }
+.empty-state { background: #182433; color: #aab8c9; }
+.source-note, .map-caption { color: #91a0b2; }
+.content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-areas:
+    "map kmoni"
+    "quake kmoni"
+    "tsunami userquake"
+    "sources sources";
+  gap: 12px;
+  align-items: stretch;
+}
+.map-panel { grid-area: map; }
+.side-column { display: contents; }
+.side-column > .info-panel:nth-child(1) { grid-area: quake; }
+.side-column > .info-panel:nth-child(2) { grid-area: tsunami; }
+.side-column > .info-panel:nth-child(3) { grid-area: userquake; }
+.side-column > .info-panel:nth-child(4) { grid-area: sources; }
+.side-column > .kmoni-panel { grid-area: kmoni; align-self: start; }
+.epicenter-map { height: clamp(320px, 42vh, 560px); margin-top: 12px; }
+.map-legend { gap: 8px 12px; padding-top: 11px; color: #bdc9d8; }
+.map-legend span { font-size: 10px; }
+.map-heading-tools { gap: 5px; }
+.side-column .info-panel { min-width: 0; }
+.quake-row { color: #e6edf6; border-top-color: #283648; }
+.quake-row:hover { background: #1b2a3b; }
+.quake-intensity { background: #27364a; color: #e3ebf5; }
+.source-tag { background: #263345; color: #c0ccdb; }
+.source-p2p { background: #1c382f; color: #a8d2ba; }
+.tsunami-area { border-bottom-color: #29384a; }
+.tsunami-area small, .empty-inline, .updated-time { color: #91a0b2; }
+.source-item { border-top-color: #29384a; }
+.source-state, .source-item small { color: #9aaabd; }
+.state-text-connected { color: #7fd0a2; }
+.state-text-error { color: #ff9188; }
+.state-text-connecting { color: #e6bd72; }
+.userquake-stat { background: #1a2838; }
+.userquake-stat span { color: #9cabbc; }
+.kmoni-description { color: #a7b5c6; }
+.external-link-button, .install-button {
+  background: #263b55; color: #e2ebf6;
+}
+.external-link-button:hover, .install-button:hover { background: #314a68; }
+.kmoni-gif-preview {
+  margin-top: 12px;
+  padding: 11px;
+  background: #0c131d;
+  border-color: #29384a;
+}
+.kmoni-preview-tab, .kmoni-refresh-button {
+  background: #202d3d; color: #c5d1df;
+}
+.kmoni-preview-tab[aria-pressed="true"], .kmoni-refresh-button {
+  background: #304762; color: #edf4fc;
+}
+.kmoni-preview-meta { color: #9cabbc; }
+.kmoni-image-frame { background: #080d14; }
+.kmoni-image-frame p { color: #a7b5c6; }
+.kmoni-station-detail { background: #1b2a3a; color: #d4dfeb; }
+footer { color: #8291a3; }
+.leaflet-control-attribution { background: rgb(8 13 20 / 88%) !important; }
+@media (max-width: 900px) {
+  .content-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "map map"
+      "kmoni kmoni"
+      "quake tsunami"
+      "userquake userquake"
+      "sources sources";
+  }
+  .epicenter-map { height: 390px; }
+}
+@media (max-width: 620px) {
+  .top-app-bar { position: sticky; min-height: 58px; padding: 8px 10px; }
+  .dashboard { padding: 10px 8px 14px; }
+  .welcome { margin-bottom: 9px; }
+  .welcome-copy { font-size: 11px; }
+  .content-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "map"
+      "kmoni"
+      "quake"
+      "tsunami"
+      "userquake"
+      "sources";
+    gap: 9px;
+  }
+  .panel { padding: 12px; border-radius: 10px; }
+  .epicenter-map { height: min(58vh, 390px); min-height: 270px; }
+  .map-heading-tools { align-items: flex-end; }
+  .side-column > .info-panel:nth-child(2),
+  .side-column > .info-panel:nth-child(3) { grid-column: auto; }
+  .kmoni-preview-toolbar { align-items: stretch; flex-direction: column; }
+  .kmoni-preview-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .kmoni-preview-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .kmoni-preview-actions > button { min-width: 0; }
+  footer { flex-direction: column; padding-top: 14px; }
+}
