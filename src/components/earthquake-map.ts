@@ -1,6 +1,7 @@
 import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { QuakeEvent } from '../services/types';
+import type { RealtimeIntensityObservation } from '../services/intensity/types';
 
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTRIBUTION =
@@ -31,6 +32,20 @@ function intensityColor(value: string): string {
   return colors[value] ?? '#888b96';
 }
 
+function realtimeIntensityColor(value: number): string {
+  if (value < 0) return '#8aa7c7';
+  if (value < 1) return '#70b9d2';
+  if (value < 2) return '#61b9a0';
+  if (value < 3) return '#83b65b';
+  if (value < 4) return '#d2c64e';
+  if (value < 5) return '#e9a044';
+  if (value < 5.5) return '#e17b43';
+  if (value < 6) return '#d95c50';
+  if (value < 6.5) return '#c74b65';
+  if (value < 7) return '#a44b87';
+  return '#70418b';
+}
+
 function magnitudeRadius(value: string): number {
   const magnitude = Number.parseFloat(value.replace(/[^\d.]/g, ''));
   if (!Number.isFinite(magnitude)) return 6;
@@ -40,6 +55,7 @@ function magnitudeRadius(value: string): number {
 export class EarthquakeMap {
   private map: L.Map | null = null;
   private markers = L.layerGroup();
+  private intensityMarkers = L.layerGroup();
   private markerByKey = new Map<string, L.CircleMarker>();
 
   constructor(private readonly elementId: string) {}
@@ -64,6 +80,7 @@ export class EarthquakeMap {
     }).addTo(this.map);
 
     this.markers.addTo(this.map);
+    this.intensityMarkers.addTo(this.map);
     window.setTimeout(() => this.map?.invalidateSize(), 120);
     window.addEventListener('resize', () => this.map?.invalidateSize());
   }
@@ -111,6 +128,53 @@ export class EarthquakeMap {
       marker.addTo(this.markers);
       this.markerByKey.set(event.canonicalKey, marker);
     }
+  }
+
+  updateIntensityObservations(observations: RealtimeIntensityObservation[]): void {
+    if (!this.map) return;
+    this.intensityMarkers.clearLayers();
+
+    for (const observation of observations) {
+      if (
+        !Number.isFinite(observation.latitude) ||
+        observation.latitude < -90 ||
+        observation.latitude > 90 ||
+        !Number.isFinite(observation.longitude) ||
+        observation.longitude < -180 ||
+        observation.longitude > 180 ||
+        !Number.isFinite(observation.intensity)
+      ) continue;
+
+      const color = realtimeIntensityColor(observation.intensity);
+      const marker = L.circleMarker(
+        [observation.latitude, observation.longitude],
+        {
+          radius: 4,
+          color,
+          weight: 1,
+          opacity: 0.95,
+          fillColor: color,
+          fillOpacity: 0.9,
+        },
+      );
+
+      const time = new Date(observation.observedAt).toLocaleTimeString('ja-JP');
+      marker.bindPopup(
+        `<div class="quake-popup">
+          <strong>${escapeHtml(observation.stationId)}</strong>
+          <span>リアルタイム震度 ${observation.intensity.toFixed(1)}</span>
+          <span>${observation.sensorType === 'surface' ? '地表' : observation.sensorType === 'borehole' ? '地中' : '種別不明'}</span>
+          <span>観測時刻 ${escapeHtml(time)}</span>
+        </div>`,
+      );
+      marker.addTo(this.intensityMarkers);
+    }
+  }
+
+  setIntensityLayerVisible(visible: boolean): void {
+    if (!this.map) return;
+    if (visible) this.intensityMarkers.addTo(this.map);
+    else this.map.removeLayer(this.intensityMarkers);
   }
 
   focus(event: QuakeEvent): void {
