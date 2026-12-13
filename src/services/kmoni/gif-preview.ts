@@ -302,6 +302,10 @@ export class KmoniGifPreview {
 
   private sampleObservationColors(url = this.elements.image.currentSrc || this.elements.image.src): void {
     const generation = ++this.samplingGeneration;
+    if (!import.meta.env.DEV) {
+      this.elements.samplingStatus.textContent = 'ローカル環境限定';
+      return;
+    }
     if (this.imageKind !== 'jma_s' || !url || this.mappedPoints.length === 0 || !this.samplingContext) {
       this.elements.samplingStatus.textContent = '色取得対象外';
       return;
@@ -309,9 +313,6 @@ export class KmoniGifPreview {
 
     this.elements.samplingStatus.textContent = '画像の色を取得中…';
     const sampler = new Image();
-    // CORS mode is required for Canvas pixel access. Keep the browser's normal
-    // referrer policy instead of suppressing Referer, which some image hosts use.
-    sampler.crossOrigin = 'anonymous';
     this.samplingImage = sampler;
 
     sampler.onload = () => {
@@ -336,20 +337,32 @@ export class KmoniGifPreview {
           marker.setAttribute('fill', `rgb(${pixels[offset]}, ${pixels[offset + 1]}, ${pixels[offset + 2]})`);
           sampled += 1;
         });
-        this.elements.samplingStatus.textContent = `画像色反映 ${sampled.toLocaleString('ja-JP')}地点`;
+        this.elements.samplingStatus.textContent = `画像色反映 ${sampled.toLocaleString('ja-JP')}地点（ローカル）`;
       } catch (error) {
         console.warn('KMONI image pixel sampling failed.', error);
-        this.elements.samplingStatus.textContent = 'Canvas読取失敗（CORS制限）';
+        this.elements.samplingStatus.textContent = '画像読取失敗';
       } finally {
         if (this.samplingImage === sampler) this.samplingImage = null;
       }
     };
     sampler.onerror = () => {
       if (generation !== this.samplingGeneration) return;
-      this.elements.samplingStatus.textContent = 'CORS画像読込失敗';
+      this.elements.samplingStatus.textContent = 'ローカル中継取得失敗';
       if (this.samplingImage === sampler) this.samplingImage = null;
     };
-    sampler.src = url;
+
+    try {
+      const remote = new URL(url, window.location.href);
+      if (remote.hostname !== 'www.lmoni.bosai.go.jp') {
+        this.elements.samplingStatus.textContent = '対象外の画像URL';
+        return;
+      }
+      // Vite dev-server proxy keeps the upstream request same-origin for Canvas.
+      sampler.src = `/__local_kmoni${remote.pathname}${remote.search}`;
+    } catch (error) {
+      console.warn('Invalid KMONI image URL.', error);
+      this.elements.samplingStatus.textContent = '画像URL不正';
+    }
   }
 
   private updateOverlayVisibility(): void {
