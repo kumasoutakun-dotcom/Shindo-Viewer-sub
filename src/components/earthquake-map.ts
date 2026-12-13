@@ -153,7 +153,7 @@ export class EarthquakeMap {
   updateKmoniObservationColors(colors: ReadonlyMap<string, string>): number {
     this.kmoniSampledColors.clear();
     for (const [code, color] of colors) {
-      const values = color.match(/^rgb\\((\\d{1,3}), (\\d{1,3}), (\\d{1,3})\\)$/);
+      const values = color.match(/^rgb\((\d{1,3}), (\d{1,3}), (\d{1,3})\)$/);
       if (!values || values.slice(1).some((value) => Number(value) > 255)) continue;
       this.kmoniSampledColors.set(code, color);
     }
