@@ -85,6 +85,10 @@ export class KmoniGifPreview {
   private mappedPoints: MappedObservationPoint[] = [];
   private overlayVisible = true;
   private overlayRenderKey = '';
+  private markerElements: SVGCircleElement[] = [];
+  private readonly samplingCanvas = document.createElement('canvas');
+  private readonly samplingContext = this.samplingCanvas.getContext('2d', { willReadFrequently: true });
+  private samplingImage: HTMLImageElement | null = null;
 
   private readonly handleRefresh = () => {
     void this.refresh(true);
@@ -108,6 +112,7 @@ export class KmoniGifPreview {
     this.elements.image.hidden = false;
     this.elements.message.hidden = true;
     this.renderObservationOverlay();
+    this.sampleObservationColors();
   };
 
   private readonly handleOverlayClick = (event: MouseEvent) => {
@@ -237,6 +242,7 @@ export class KmoniGifPreview {
         if (!loaded) continue;
 
         this.elements.image.src = imageUrl(timestamp, this.imageKind);
+        this.sampleObservationColors(imageUrl(timestamp, this.imageKind));
         this.elements.stage.hidden = false;
         this.elements.image.hidden = false;
         this.elements.message.hidden = true;
@@ -273,6 +279,7 @@ export class KmoniGifPreview {
     this.overlayRenderKey = renderKey;
     this.elements.stationOverlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const fragment = document.createDocumentFragment();
+    this.markerElements = [];
     for (const entry of this.mappedPoints) {
       const marker = document.createElementNS(SVG_NAMESPACE, 'circle');
       marker.setAttribute('cx', String(entry.x));
@@ -284,9 +291,49 @@ export class KmoniGifPreview {
       marker.setAttribute('vector-effect', 'non-scaling-stroke');
       marker.setAttribute('pointer-events', 'none');
       fragment.append(marker);
+      this.markerElements.push(marker);
     }
     this.elements.stationOverlay.replaceChildren(fragment);
     this.updateOverlayVisibility();
+  }
+
+  private sampleObservationColors(url = this.elements.image.currentSrc || this.elements.image.src): void {
+    if (this.imageKind !== 'jma_s' || !url || this.mappedPoints.length === 0 || !this.samplingContext) return;
+
+    // 表示用imgとは別にCORS付き画像を読み込み、読み取り可能な場合だけ現在フレームの色を反映する。
+    // 配信元がCORSを許可しない場合も、通常のGIF表示や観測点オーバーレイには影響させない。
+    const sampler = new Image();
+    sampler.crossOrigin = 'anonymous';
+    sampler.referrerPolicy = 'no-referrer';
+    this.samplingImage = sampler;
+    sampler.onload = () => {
+      if (this.samplingImage !== sampler || this.imageKind !== 'jma_s') return;
+      try {
+        const width = sampler.naturalWidth;
+        const height = sampler.naturalHeight;
+        if (!width || !height) return;
+        this.samplingCanvas.width = width;
+        this.samplingCanvas.height = height;
+        this.samplingContext?.drawImage(sampler, 0, 0, width, height);
+        const pixels = this.samplingContext?.getImageData(0, 0, width, height).data;
+        if (!pixels) return;
+
+        this.mappedPoints.forEach((entry, index) => {
+          const marker = this.markerElements[index];
+          if (!marker || entry.x < 0 || entry.y < 0 || entry.x >= width || entry.y >= height) return;
+          const offset = (Math.floor(entry.y) * width + Math.floor(entry.x)) * 4;
+          const alpha = pixels[offset + 3];
+          if (alpha === 0) return;
+          marker.setAttribute('fill', `rgb(${pixels[offset]}, ${pixels[offset + 1]}, ${pixels[offset + 2]})`);
+        });
+      } catch {
+        // CORS制限などで画素を読めない場合は、種別ごとの既定色を維持する。
+      }
+    };
+    sampler.onerror = () => {
+      if (this.samplingImage === sampler) this.samplingImage = null;
+    };
+    sampler.src = url;
   }
 
   private updateOverlayVisibility(): void {
