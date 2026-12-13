@@ -309,8 +309,9 @@ export class KmoniGifPreview {
 
     this.elements.samplingStatus.textContent = '画像の色を取得中…';
     const sampler = new Image();
+    // CORS mode is required for Canvas pixel access. Keep the browser's normal
+    // referrer policy instead of suppressing Referer, which some image hosts use.
     sampler.crossOrigin = 'anonymous';
-    sampler.referrerPolicy = 'no-referrer';
     this.samplingImage = sampler;
 
     sampler.onload = () => {
@@ -338,14 +339,14 @@ export class KmoniGifPreview {
         this.elements.samplingStatus.textContent = `画像色反映 ${sampled.toLocaleString('ja-JP')}地点`;
       } catch (error) {
         console.warn('KMONI image pixel sampling failed.', error);
-        this.elements.samplingStatus.textContent = '色取得失敗（CORS制限等）';
+        this.elements.samplingStatus.textContent = 'Canvas読取失敗（CORS制限）';
       } finally {
         if (this.samplingImage === sampler) this.samplingImage = null;
       }
     };
     sampler.onerror = () => {
       if (generation !== this.samplingGeneration) return;
-      this.elements.samplingStatus.textContent = '色取得失敗（画像読込エラー）';
+      this.elements.samplingStatus.textContent = 'CORS画像読込失敗';
       if (this.samplingImage === sampler) this.samplingImage = null;
     };
     sampler.src = url;
