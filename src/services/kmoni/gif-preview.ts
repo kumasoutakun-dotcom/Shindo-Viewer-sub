@@ -346,13 +346,14 @@ export class KmoniGifPreview {
           if (pixels[offset + 3] === 0) return;
           const color = `rgb(${pixels[offset]}, ${pixels[offset + 1]}, ${pixels[offset + 2]})`;
           marker.setAttribute('fill', color);
-          sampledColors.set(entry.point.code, color);
+          sampledColors.set(`${entry.point.type}:${entry.point.code}`, color);
           sampled += 1;
         });
         this.onSampledColors?.(sampledColors);
         this.elements.samplingStatus.textContent = `画像色反映 ${sampled.toLocaleString('ja-JP')}地点（ローカル）`;
       } catch (error) {
         console.warn('KMONI image pixel sampling failed.', error);
+        this.onSampledColors?.(new Map());
         this.elements.samplingStatus.textContent = '画像読取失敗';
       } finally {
         if (this.samplingImage === sampler) this.samplingImage = null;
@@ -360,6 +361,7 @@ export class KmoniGifPreview {
     };
     sampler.onerror = () => {
       if (generation !== this.samplingGeneration) return;
+      this.onSampledColors?.(new Map());
       this.elements.samplingStatus.textContent = 'ローカル中継取得失敗';
       if (this.samplingImage === sampler) this.samplingImage = null;
     };
@@ -367,6 +369,7 @@ export class KmoniGifPreview {
     try {
       const remote = new URL(url, window.location.href);
       if (remote.hostname !== 'www.lmoni.bosai.go.jp') {
+        this.onSampledColors?.(new Map());
         this.elements.samplingStatus.textContent = '対象外の画像URL';
         return;
       }
