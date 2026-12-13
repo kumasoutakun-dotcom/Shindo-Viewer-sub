@@ -187,7 +187,7 @@ app.innerHTML = `
             <div class="kmoni-preview-meta">
               <span>データ時刻 <time id="kmoni-preview-time">---</time></span>
               <span id="kmoni-overlay-count">観測点データ取得中</span>
-              <span id="kmoni-sampling-status">色取得待機中</span>
+              <span id="kmoni-sampling-status">ローカル環境限定</span>
             </div>
             <div class="kmoni-image-frame">
               <div id="kmoni-image-stage" class="kmoni-image-stage" hidden>
@@ -205,7 +205,7 @@ app.innerHTML = `
             </div>
             <p id="kmoni-station-detail" class="kmoni-station-detail" aria-live="polite" hidden></p>
             <p class="source-note">
-              NIEDの画像を直接表示し、現在表示中の画像色を観測点マーカーの表示色に反映します。観測点の位置・画像座標データは <a href="https://github.com/ingen084/kyoshin-monitor-observation-points" target="_blank" rel="noopener noreferrer">ingen084/kyoshin-monitor-observation-points</a> を参照しています（MIT License）。マーカーの色は画像の表示色を反映したもので、観測点別の公式数値ではありません。
+              NIEDの画像を直接表示します。観測点マーカーの画像色取得はローカル開発環境のみで動作し、GitHub Pagesでは実行しません。観測点の位置・画像座標データは <a href="https://github.com/ingen084/kyoshin-monitor-observation-points" target="_blank" rel="noopener noreferrer">ingen084/kyoshin-monitor-observation-points</a> を参照しています（MIT License）。ローカル環境で表示する色は画像から読み取った参考値であり、観測点別の公式数値ではありません。
             </p>
           </div>
         </section>
