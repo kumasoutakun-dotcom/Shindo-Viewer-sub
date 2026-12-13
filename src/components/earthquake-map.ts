@@ -202,7 +202,7 @@ export class EarthquakeMap {
       : '画像上の座標 未割当';
     const sampledColorInfo = sampledColor
       ? `<span>KMONI画像色（参考） ${escapeHtml(sampledColor)}</span>`
-      : '<span>画像色未取得（種別色で表示）</span>';
+      : '<span>画像色未取得</span>';
 
     return `<div class="quake-popup">
       <strong>${escapeHtml(point.name)}</strong>
