@@ -1,11 +1,19 @@
 import '@material/web/all.js';
 import './style.css';
+import { AppStore } from './services/store';
+import { WolfxClient } from './services/wolfx/client';
+import { P2PQuakeClient } from './services/p2pquake/client';
+import type {
+  AppState,
+  ConnectionState,
+  EewEvent,
+  QuakeEvent,
+  SourceStatus,
+  TsunamiSnapshot,
+} from './services/types';
 
 const app = document.querySelector<HTMLDivElement>('#app');
-
-if (!app) {
-  throw new Error('Application root element was not found.');
-}
+if (!app) throw new Error('Application root element was not found.');
 
 app.innerHTML = `
   <header class="top-app-bar">
@@ -16,7 +24,11 @@ app.innerHTML = `
         <div class="brand-subtitle">EARTHQUAKE MONITOR</div>
       </div>
     </div>
-    <div class="connection-status"><span class="status-dot"></span> 接続待機中</div>
+    <div class="header-right">
+      <div class="connection-pill" id="wolfx-header"><span class="status-dot"></span> Wolfx 接続中</div>
+      <div class="connection-pill" id="p2p-header"><span class="status-dot"></span> P2P 接続中</div>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
   </header>
 
   <main class="dashboard">
@@ -24,20 +36,23 @@ app.innerHTML = `
       <div>
         <p class="eyebrow">REAL-TIME EARTHQUAKE INFORMATION</p>
         <h1>地震の状況を、ひと目で。</h1>
-        <p class="welcome-copy">地震情報・緊急地震速報・リアルタイム震度をまとめて確認できます。</p>
+        <p class="welcome-copy">緊急地震速報・地震情報・津波情報をリアルタイムに確認します。</p>
       </div>
-      <div class="clock" id="clock">--:--:--</div>
+      <div class="live-indicator"><span class="pulse"></span> LIVE DATA</div>
     </section>
 
-    <section class="alert-panel panel" aria-labelledby="alert-title">
+    <section class="alert-panel panel" id="eew-panel" aria-labelledby="alert-title">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">EARLY WARNING</p>
+          <p class="eyebrow">EARLY EARTHQUAKE WARNING · WOLFX</p>
           <h2 id="alert-title">緊急地震速報</h2>
         </div>
-        <span class="status-label">待機中</span>
+        <span class="status-label" id="eew-badge">待機中</span>
       </div>
-      <p class="empty-state">現在、表示する緊急地震速報はありません。</p>
+      <div id="eew-content" class="empty-state">
+        速報データを取得しています。接続状態を確認してください。
+      </div>
+      <p class="source-note">速報データはWolfx API経由の参考表示です。公式の警報・避難情報を必ず優先してください。</p>
     </section>
 
     <div class="content-grid">
@@ -47,14 +62,14 @@ app.innerHTML = `
             <p class="eyebrow">SEISMIC INTENSITY</p>
             <h2 id="map-title">震度マップ</h2>
           </div>
-          <span class="status-label muted">データ未接続</span>
+          <span class="status-label muted">観測網 未接続</span>
         </div>
         <div class="map-placeholder">
           <div class="map-grid" aria-hidden="true"></div>
           <div class="map-message">
             <span class="map-symbol" aria-hidden="true">◎</span>
-            <strong>観測データの接続準備中</strong>
-            <span>データソースを設定すると、ここに震度情報を表示します。</span>
+            <strong>強震モニタ接続は次の実装段階です</strong>
+            <span>現在は地震情報・速報・津波情報のデータ取得を実装しています。</span>
           </div>
         </div>
         <div class="map-legend">
@@ -70,39 +85,275 @@ app.innerHTML = `
         <section class="panel info-panel">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">EARTHQUAKE</p>
+              <p class="eyebrow">EARTHQUAKE INFORMATION</p>
               <h2>最新の地震情報</h2>
             </div>
+            <span class="count-label" id="quake-count">0件</span>
           </div>
-          <p class="empty-state compact">地震情報を取得していません。</p>
+          <div id="quake-list" class="quake-list">
+            <p class="empty-state compact">地震情報を取得しています。</p>
+          </div>
         </section>
-        <section class="panel info-panel">
+
+        <section class="panel info-panel tsunami-panel" id="tsunami-panel">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">TSUNAMI</p>
+              <p class="eyebrow">TSUNAMI INFORMATION</p>
               <h2>津波情報</h2>
             </div>
+            <span class="status-label muted" id="tsunami-badge">未取得</span>
           </div>
-          <p class="empty-state compact">津波情報を取得していません。</p>
+          <div id="tsunami-content" class="empty-state compact">
+            津波情報を取得しています。
+          </div>
         </section>
+
         <section class="panel info-panel">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">SYSTEM</p>
-              <h2>システム状態</h2>
+              <p class="eyebrow">DATA CONNECTIONS</p>
+              <h2>データソース</h2>
             </div>
           </div>
-          <ul class="source-list">
-            <li><span>地震情報</span><span class="source-pending">未接続</span></li>
-            <li><span>緊急地震速報</span><span class="source-pending">未接続</span></li>
-            <li><span>強震モニタ</span><span class="source-pending">未接続</span></li>
-          </ul>
+          <ul class="source-list" id="source-list"></ul>
+          <p class="source-note">接続中でも、情報の網羅性・遅延の有無・安全性を保証するものではありません。</p>
         </section>
       </div>
     </div>
-    <footer>Shindo Viewer <span>初期開発版 · 0.1.0</span></footer>
+    <footer>
+      <span>Shindo Viewer · Development Build</span>
+      <span>Unofficial viewer · Not an emergency alert service</span>
+    </footer>
   </main>
 `;
+
+const store = new AppStore();
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    const replacements: Record<string, string> = {
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    };
+    return replacements[character] ?? character;
+  });
+}
+
+function displayTime(value: string): string {
+  if (!value) return '時刻不明';
+  return value.replace(/-/g, '/');
+}
+
+function statusText(state: ConnectionState): string {
+  const values: Record<ConnectionState, string> = {
+    connecting: '接続中', connected: '接続済み', disconnected: '切断',
+    error: 'エラー',
+  };
+  return values[state];
+}
+
+function renderSource(status: SourceStatus): void {
+  const headerId = status.id === 'wolfx' ? 'wolfx-header' : 'p2p-header';
+  const header = document.querySelector<HTMLDivElement>(`#${headerId}`);
+  if (header) {
+    header.className = `connection-pill state-${status.state}`;
+    header.innerHTML = `<span class="status-dot"></span> ${escapeHtml(status.label)} ${statusText(status.state)}`;
+  }
+}
+
+function renderEew(event: EewEvent | null): void {
+  const panel = document.querySelector<HTMLElement>('#eew-panel');
+  const badge = document.querySelector<HTMLElement>('#eew-badge');
+  const content = document.querySelector<HTMLElement>('#eew-content');
+  if (!panel || !badge || !content) return;
+
+  if (!event) {
+    panel.classList.remove('has-warning', 'has-cancel');
+    badge.textContent = '待機中';
+    badge.className = 'status-label';
+    content.className = 'empty-state';
+    content.textContent = '速報データを取得しています。接続状態を確認してください。';
+    return;
+  }
+
+  const label = event.isCancel ? '取消' : event.isTraining ? '訓練' : event.isWarning ? '警報' : '予報';
+  panel.classList.toggle('has-warning', event.isWarning && !event.isCancel);
+  panel.classList.toggle('has-cancel', event.isCancel);
+  badge.textContent = label;
+  badge.className = `status-label ${event.isCancel ? 'cancel' : event.isWarning ? 'warning' : ''}`;
+
+  const areas = event.areas.slice(0, 6).map((area) => `
+    <div class="eew-area">
+      <span>${escapeHtml(area.name)}</span>
+      <strong>${escapeHtml(area.upperIntensity)}${area.lowerIntensity !== '不明' ? `〜${escapeHtml(area.lowerIntensity)}` : ''}</strong>
+    </div>
+  `).join('');
+
+  content.className = 'eew-content';
+  content.innerHTML = `
+    <div class="eew-main">
+      <div class="eew-place">${escapeHtml(event.hypocenter)}</div>
+      <div class="eew-intensity">
+        <span>最大予測震度</span>
+        <strong>${escapeHtml(event.maxIntensity)}</strong>
+      </div>
+    </div>
+    <div class="eew-meta">
+      <span>M ${escapeHtml(event.magnitude)}</span>
+      <span>深さ ${escapeHtml(event.depth)} km</span>
+      <span>第${event.serial ?? '?'}報</span>
+      ${event.isFinal ? '<span>最終報</span>' : ''}
+      ${event.isAssumption ? '<span>仮定震源要素</span>' : ''}
+    </div>
+    <div class="eew-times">
+      <span>発表 ${escapeHtml(displayTime(event.issuedAt) || '時刻不明')}</span>
+      <span>発生 ${escapeHtml(displayTime(event.originTime) || '時刻不明')}</span>
+    </div>
+    ${areas ? `<div class="eew-area-list">${areas}</div>` : ''}
+    ${event.isTraining ? '<p class="training-note">これは訓練情報です。</p>' : ''}
+    ${event.isCancel ? '<p class="cancel-note">気象庁から取消情報が配信されました。</p>' : ''}
+  `;
+}
+
+function quakeRow(quake: QuakeEvent): string {
+  return `
+    <article class="quake-row">
+      <div class="quake-intensity"><span>${escapeHtml(quake.intensity)}</span></div>
+      <div class="quake-details">
+        <strong>${escapeHtml(quake.location)}</strong>
+        <span>${escapeHtml(displayTime(quake.time))} · M ${escapeHtml(quake.magnitude)} · ${escapeHtml(quake.depth)}</span>
+      </div>
+      <span class="source-tag source-${quake.source.toLowerCase()}">${quake.source}</span>
+    </article>
+  `;
+}
+
+function renderQuakes(quakes: QuakeEvent[]): void {
+  const list = document.querySelector<HTMLElement>('#quake-list');
+  const count = document.querySelector<HTMLElement>('#quake-count');
+  if (!list || !count) return;
+  count.textContent = `${quakes.length}件`;
+  list.innerHTML = quakes.length
+    ? quakes.slice(0, 9).map(quakeRow).join('')
+    : '<p class="empty-state compact">現在、表示できる地震情報はありません。</p>';
+}
+
+function tsunamiLevel(level: string): string {
+  const levels: Record<string, string> = {
+    major_warning: '大津波警報', warning: '津波警報', advisory: '津波注意報',
+    forecast: '津波予報', cleared: '解除', none: '津波なし',
+    MajorWarning: '大津波警報', Warning: '津波警報', Watch: '津波注意報',
+    Unknown: '不明',
+  };
+  return levels[level] ?? level;
+}
+
+function renderTsunami(snapshot: TsunamiSnapshot | null): void {
+  const panel = document.querySelector<HTMLElement>('#tsunami-panel');
+  const badge = document.querySelector<HTMLElement>('#tsunami-badge');
+  const content = document.querySelector<HTMLElement>('#tsunami-content');
+  if (!panel || !badge || !content) return;
+
+  if (!snapshot) {
+    badge.textContent = '未取得';
+    badge.className = 'status-label muted';
+    content.textContent = '津波情報を取得しています。';
+    return;
+  }
+
+  const labels: Record<string, string> = {
+    uninitialized: '未取得',
+    unknown: '状態不明',
+    active: '警報・注意報あり',
+    forecast_only: '津波予報',
+    cleared: '解除報',
+    expired: '期限終了',
+    none_reported: '津波なし',
+  };
+  const active = snapshot.status === 'active';
+  const uncertain = snapshot.status === 'unknown' || snapshot.status === 'uninitialized' ||
+    snapshot.status === 'expired' || !snapshot.trusted;
+  badge.textContent = labels[snapshot.status] ?? '状態不明';
+  badge.className = `status-label ${active ? 'warning' : uncertain ? 'muted' : ''}`;
+  panel.classList.toggle('has-warning', active);
+
+  const areas = snapshot.areas.slice(0, 8).map((area) => `
+    <div class="tsunami-area">
+      <span>${escapeHtml(area.name)}</span>
+      <strong>${escapeHtml(tsunamiLevel(area.level))}</strong>
+      <small>${area.maxWave ? `予想高さ ${escapeHtml(area.maxWave)}` : ''}</small>
+    </div>
+  `).join('');
+
+  let note = '';
+  if (snapshot.status === 'unknown' || snapshot.status === 'uninitialized') {
+    note = '状態を確認できません。津波の危険がないことを意味しません。';
+  } else if (snapshot.status === 'expired') {
+    note = '情報の有効期限が終了しています。解除を意味しません。最新の公式発表を確認してください。';
+  } else if (snapshot.status === 'cleared') {
+    note = '解除情報を受信しました。海岸付近では公式の避難・解除情報に従ってください。';
+  } else if (!snapshot.trusted) {
+    note = '現在の公式状態との照合条件を満たしていません。最新の公式発表を確認してください。';
+  } else if (snapshot.status === 'none_reported') {
+    note = 'API上で「津波なし」と分類された状態です。安全を保証する表示ではありません。';
+  }
+
+  content.innerHTML = `
+    ${areas || '<p class="empty-inline">表示対象の予報区情報はありません。</p>'}
+    ${note ? `<p class="tsunami-note">${escapeHtml(note)}</p>` : ''}
+    ${snapshot.issuedAt ? `<p class="updated-time">発表時刻: ${escapeHtml(snapshot.issuedAt)}</p>` : ''}
+  `;
+}
+
+function renderSources(state: AppState): void {
+  const list = document.querySelector<HTMLElement>('#source-list');
+  if (!list) return;
+  const sources = [state.sources.wolfx, state.sources.p2pquake];
+  list.innerHTML = sources.map((source) => `
+    <li class="source-item">
+      <span class="source-name"><i class="source-indicator state-${source.state}"></i>${escapeHtml(source.label)}</span>
+      <span class="source-state state-text-${source.state}">${statusText(source.state)}</span>
+      <small>${source.lastMessageAt ? `最終受信 ${new Intl.DateTimeFormat('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(source.lastMessageAt)}` : escapeHtml(source.detail ?? '未受信')}</small>
+    </li>
+  `).join('');
+  sources.forEach(renderSource);
+}
+
+function render(state: AppState): void {
+  renderEew(state.eew);
+  renderQuakes(state.earthquakes);
+  renderTsunami(state.tsunami);
+  renderSources(state);
+}
+
+store.subscribe(render);
+
+const wolfx = new WolfxClient({
+  onStatus: (status) => store.setSource(status),
+  onEew: (event) => store.setEew(event),
+  onQuakes: (events) => store.setWolfxQuakes(events),
+  onTsunami: (snapshot) => store.setTsunami(snapshot),
+});
+
+const p2p = new P2PQuakeClient({
+  onStatus: (status) => store.setSource(status),
+  onQuake: (quake) => store.addP2PQuake(quake),
+  onSeed: (quakes) => store.seedP2PQuakes(quakes),
+  onTsunami: (_areas, _cancelled) => {
+    // P2P tsunami events are retained as a separate source signal.
+    // The displayed national snapshot remains the richer Wolfx/JMA feed.
+  },
+  onDetection: () => {
+    const current = store.getState().sources.p2pquake;
+    store.setSource({
+      ...current,
+      detail: '緊急地震速報の発表検出を受信',
+      lastMessageAt: Date.now(),
+    });
+  },
+});
+
+wolfx.start();
+p2p.start();
 
 const clock = document.querySelector<HTMLDivElement>('#clock');
 const updateClock = () => {
@@ -115,6 +366,10 @@ const updateClock = () => {
     }).format(new Date());
   }
 };
-
 updateClock();
 window.setInterval(updateClock, 1000);
+
+window.addEventListener('pagehide', () => {
+  wolfx.stop();
+  p2p.stop();
+});
