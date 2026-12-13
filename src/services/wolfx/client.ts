@@ -232,7 +232,7 @@ export class WolfxClient {
 
     const results = await Promise.allSettled(jobs);
     const failed = results.filter((item) => item.status === 'rejected').length;
-    if (failed > 0) {
+    if (failed > 0 && this.socket?.readyState !== WebSocket.OPEN) {
       this.setStatus('error', `初期取得に失敗: ${failed}/3`);
     }
   }

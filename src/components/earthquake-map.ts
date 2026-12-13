@@ -1,0 +1,124 @@
+import * as L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import type { QuakeEvent } from '../services/types';
+
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    const replacements: Record<string, string> = {
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    };
+    return replacements[character] ?? character;
+  });
+}
+
+function intensityColor(value: string): string {
+  const colors: Record<string, string> = {
+    '0': '#91a9bd',
+    '1': '#6fa9d2',
+    '2': '#56b7a5',
+    '3': '#75ad59',
+    '4': '#e6c44d',
+    '5弱': '#e99943',
+    '5強': '#dc6948',
+    '6弱': '#c94c50',
+    '6強': '#a34f83',
+    '7': '#70418b',
+  };
+  return colors[value] ?? '#888b96';
+}
+
+function magnitudeRadius(value: string): number {
+  const magnitude = Number.parseFloat(value.replace(/[^\d.]/g, ''));
+  if (!Number.isFinite(magnitude)) return 6;
+  return Math.max(5, Math.min(13, 4 + magnitude * 1.15));
+}
+
+export class EarthquakeMap {
+  private map: L.Map | null = null;
+  private markers = L.layerGroup();
+  private markerByKey = new Map<string, L.CircleMarker>();
+
+  constructor(private readonly elementId: string) {}
+
+  initialize(): void {
+    if (this.map) return;
+    const element = document.getElementById(this.elementId);
+    if (!element) return;
+
+    this.map = L.map(element, {
+      center: [36.2, 137.5],
+      zoom: 5,
+      minZoom: 3,
+      maxZoom: 18,
+      scrollWheelZoom: false,
+      zoomControl: true,
+    });
+
+    L.tileLayer(TILE_URL, {
+      maxZoom: 18,
+      attribution: TILE_ATTRIBUTION,
+    }).addTo(this.map);
+
+    this.markers.addTo(this.map);
+    window.setTimeout(() => this.map?.invalidateSize(), 120);
+    window.addEventListener('resize', () => this.map?.invalidateSize());
+  }
+
+  update(events: QuakeEvent[]): void {
+    if (!this.map) return;
+    this.markers.clearLayers();
+    this.markerByKey.clear();
+
+    for (const event of events) {
+      const latitude = event.latitude;
+      const longitude = event.longitude;
+      if (
+        latitude === undefined ||
+        longitude === undefined ||
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180 ||
+        latitude <= -100 ||
+        longitude <= -100
+      ) continue;
+
+      const color = intensityColor(event.intensity);
+      const marker = L.circleMarker([latitude, longitude], {
+        radius: magnitudeRadius(event.magnitude),
+        color,
+        weight: 1.5,
+        opacity: 0.95,
+        fillColor: color,
+        fillOpacity: 0.72,
+      });
+
+      marker.bindPopup(
+        `<div class="quake-popup">
+          <strong>${escapeHtml(event.location)}</strong>
+          <span>${escapeHtml(event.time)}</span>
+          <span>M ${escapeHtml(event.magnitude)} · 深さ ${escapeHtml(event.depth)}</span>
+          <span>最大震度 ${escapeHtml(event.intensity)} · ${event.source}</span>
+        </div>`,
+      );
+
+      marker.addTo(this.markers);
+      this.markerByKey.set(event.canonicalKey, marker);
+    }
+  }
+
+  focus(event: QuakeEvent): void {
+    if (!this.map || event.latitude === undefined || event.longitude === undefined) return;
+    const marker = this.markerByKey.get(event.canonicalKey);
+    this.map.setView([event.latitude, event.longitude], Math.max(this.map.getZoom(), 7), {
+      animate: true,
+    });
+    marker?.openPopup();
+  }
+}

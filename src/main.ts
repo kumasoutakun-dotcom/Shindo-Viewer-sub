@@ -3,6 +3,7 @@ import './style.css';
 import { AppStore } from './services/store';
 import { WolfxClient } from './services/wolfx/client';
 import { P2PQuakeClient } from './services/p2pquake/client';
+import { EarthquakeMap } from './components/earthquake-map';
 import type {
   AppState,
   ConnectionState,
@@ -59,26 +60,22 @@ app.innerHTML = `
       <section class="panel map-panel" aria-labelledby="map-title">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">SEISMIC INTENSITY</p>
-            <h2 id="map-title">震度マップ</h2>
+            <p class="eyebrow">EARTHQUAKE HYPOCENTERS</p>
+            <h2 id="map-title">震源マップ</h2>
           </div>
-          <span class="status-label muted">観測網 未接続</span>
+          <span class="status-label muted">地震情報の座標</span>
         </div>
-        <div class="map-placeholder">
-          <div class="map-grid" aria-hidden="true"></div>
-          <div class="map-message">
-            <span class="map-symbol" aria-hidden="true">◎</span>
-            <strong>強震モニタ接続は次の実装段階です</strong>
-            <span>現在は地震情報・速報・津波情報のデータ取得を実装しています。</span>
-          </div>
-        </div>
+        <div class="epicenter-map" id="epicenter-map" role="application" aria-label="最新の地震情報に含まれる震源位置の地図"></div>
         <div class="map-legend">
           <span><i class="legend-dot intensity-1"></i> 震度1</span>
           <span><i class="legend-dot intensity-2"></i> 震度2</span>
           <span><i class="legend-dot intensity-3"></i> 震度3</span>
           <span><i class="legend-dot intensity-4"></i> 震度4</span>
-          <span><i class="legend-dot intensity-5"></i> 震度5弱以上</span>
+          <span><i class="legend-dot intensity-5"></i> 震度5弱</span>
+          <span><i class="legend-dot intensity-6"></i> 震度6弱</span>
+          <span><i class="legend-dot intensity-7"></i> 震度7</span>
         </div>
+        <p class="map-caption">丸印は地震情報に含まれる震源座標です。色は各地震で発表された最大震度を示し、現在の観測点ごとの揺れを表すものではありません。地図 © OpenStreetMap contributors。</p>
       </section>
 
       <div class="side-column">
@@ -128,6 +125,8 @@ app.innerHTML = `
 `;
 
 const store = new AppStore();
+const earthquakeMap = new EarthquakeMap('epicenter-map');
+earthquakeMap.initialize();
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => {
@@ -216,14 +215,14 @@ function renderEew(event: EewEvent | null): void {
 
 function quakeRow(quake: QuakeEvent): string {
   return `
-    <article class="quake-row">
+    <button class="quake-row" type="button" data-quake-key="${escapeHtml(quake.canonicalKey)}" aria-label="${escapeHtml(quake.location)}の震源を地図で表示">
       <div class="quake-intensity"><span>${escapeHtml(quake.intensity)}</span></div>
       <div class="quake-details">
         <strong>${escapeHtml(quake.location)}</strong>
         <span>${escapeHtml(displayTime(quake.time))} · M ${escapeHtml(quake.magnitude)} · ${escapeHtml(quake.depth)}</span>
       </div>
       <span class="source-tag source-${quake.source.toLowerCase()}">${quake.source}</span>
-    </article>
+    </button>
   `;
 }
 
@@ -269,10 +268,17 @@ function renderTsunami(snapshot: TsunamiSnapshot | null): void {
     expired: '期限終了',
     none_reported: '津波なし',
   };
+  const expiry = snapshot.validUntil ? Date.parse(snapshot.validUntil) : Number.NaN;
+  const trustIsCurrent = snapshot.trusted && Number.isFinite(expiry) && Date.now() < expiry;
   const active = snapshot.status === 'active';
   const uncertain = snapshot.status === 'unknown' || snapshot.status === 'uninitialized' ||
-    snapshot.status === 'expired' || !snapshot.trusted;
-  badge.textContent = labels[snapshot.status] ?? '状態不明';
+    snapshot.status === 'expired' || !trustIsCurrent;
+  const badgeLabel = active && !trustIsCurrent
+    ? '前回受信: 警報等あり'
+    : !trustIsCurrent && snapshot.status === 'none_reported'
+      ? '現況未確認'
+      : labels[snapshot.status] ?? '状態不明';
+  badge.textContent = badgeLabel;
   badge.className = `status-label ${active ? 'warning' : uncertain ? 'muted' : ''}`;
   panel.classList.toggle('has-warning', active);
 
@@ -291,8 +297,10 @@ function renderTsunami(snapshot: TsunamiSnapshot | null): void {
     note = '情報の有効期限が終了しています。解除を意味しません。最新の公式発表を確認してください。';
   } else if (snapshot.status === 'cleared') {
     note = '解除情報を受信しました。海岸付近では公式の避難・解除情報に従ってください。';
-  } else if (!snapshot.trusted) {
-    note = '現在の公式状態との照合条件を満たしていません。最新の公式発表を確認してください。';
+  } else if (!trustIsCurrent && active) {
+    note = '前回受信した警報・注意報情報です。信頼期限を過ぎたか、現在の公式状態との照合条件を満たしていません。最新の公式発表を確認してください。';
+  } else if (!trustIsCurrent) {
+    note = '現在の公式状態との照合条件を確認できません。津波の危険がないことを意味しません。最新の公式発表を確認してください。';
   } else if (snapshot.status === 'none_reported') {
     note = 'API上で「津波なし」と分類された状態です。安全を保証する表示ではありません。';
   }
@@ -321,11 +329,22 @@ function renderSources(state: AppState): void {
 function render(state: AppState): void {
   renderEew(state.eew);
   renderQuakes(state.earthquakes);
+  earthquakeMap.update(state.earthquakes);
   renderTsunami(state.tsunami);
   renderSources(state);
 }
 
 store.subscribe(render);
+
+document.querySelector<HTMLElement>('#quake-list')?.addEventListener('click', (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  const row = target.closest<HTMLButtonElement>('[data-quake-key]');
+  const key = row?.dataset.quakeKey;
+  if (!key) return;
+  const quake = store.getState().earthquakes.find((item) => item.canonicalKey === key);
+  if (quake) earthquakeMap.focus(quake);
+});
 
 const wolfx = new WolfxClient({
   onStatus: (status) => store.setSource(status),
@@ -368,6 +387,7 @@ const updateClock = () => {
 };
 updateClock();
 window.setInterval(updateClock, 1000);
+window.setInterval(() => renderTsunami(store.getState().tsunami), 30_000);
 
 window.addEventListener('pagehide', () => {
   wolfx.stop();
