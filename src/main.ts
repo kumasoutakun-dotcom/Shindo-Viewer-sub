@@ -152,7 +152,6 @@ app.innerHTML = `
             target="_blank"
             rel="noopener noreferrer"
           >KMONI公式画面を開く <span aria-hidden="true">↗</span></a>
-          ${`
           <div class="kmoni-gif-preview" aria-label="個人用KMONI画像プレビュー">
             <div class="kmoni-preview-heading">
               <div>
@@ -177,7 +176,6 @@ app.innerHTML = `
               GitHub Pagesを含む公開画面に表示します。NIEDの画像を原画像のまま直接読み込みます。画像の保存・中継・色の解析は行いません。
             </p>
           </div>
-          ` : ''}
           <p class="source-note">
             Shindo Viewer内の観測点別リアルタイム震度は未接続です。公式画像から観測点別の数値は抽出していません。
           </p>
