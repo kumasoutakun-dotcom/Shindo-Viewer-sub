@@ -211,7 +211,7 @@ export class KmoniGifPreview {
     this.renderObservationOverlay();
     this.updateOverlayVisibility();
     // Station metadata can arrive after the first GIF has loaded.
-    if (this.imageKind === 'jma_s' && this.elements.image.complete && this.elements.image.naturalWidth > 0) {
+    if (this.elements.image.complete && this.elements.image.naturalWidth > 0) {
       this.sampleObservationColors();
     }
   }
@@ -219,6 +219,11 @@ export class KmoniGifPreview {
   private selectImageKind(kind: KmoniImageKind): void {
     if (this.imageKind === kind) return;
     this.imageKind = kind;
+    this.samplingGeneration += 1;
+    this.samplingImage = null;
+    this.onSampledColors?.(new Map());
+    this.elements.samplingStatus.textContent =
+      kind === 'jma_s' ? '震度画像へ切替中…' : '加速度画像へ切替中…';
 
     const intensitySelected = kind === 'jma_s';
     this.elements.intensityTab.setAttribute('aria-pressed', String(intensitySelected));
@@ -309,23 +314,30 @@ export class KmoniGifPreview {
 
   private sampleObservationColors(url = this.elements.image.currentSrc || this.elements.image.src): void {
     const generation = ++this.samplingGeneration;
+    const imageKind = this.imageKind;
     if (!import.meta.env.DEV) {
       this.elements.samplingStatus.textContent = 'ローカル環境限定';
       this.onSampledColors?.(new Map());
       return;
     }
-    if (this.imageKind !== 'jma_s' || !url || this.mappedPoints.length === 0 || !this.samplingContext) {
+    if (!url || this.mappedPoints.length === 0 || !this.samplingContext) {
       this.elements.samplingStatus.textContent = '色取得対象外';
-      if (this.imageKind !== 'jma_s') this.onSampledColors?.(new Map());
+      this.onSampledColors?.(new Map());
       return;
     }
 
-    this.elements.samplingStatus.textContent = '画像の色を取得中…';
+    // Do not leave colors from the previous GIF frame/image type on the overlay.
+    this.markerElements.forEach((marker, index) => {
+      const point = this.mappedPoints[index]?.point;
+      if (point) marker.setAttribute('fill', observationPointColor(point.type));
+    });
+    this.elements.samplingStatus.textContent =
+      imageKind === 'jma_s' ? '震度画像の色を取得中…' : '加速度画像の色を取得中…';
     const sampler = new Image();
     this.samplingImage = sampler;
 
     sampler.onload = () => {
-      if (generation !== this.samplingGeneration || this.samplingImage !== sampler || this.imageKind !== 'jma_s') return;
+      if (generation !== this.samplingGeneration || this.samplingImage !== sampler || this.imageKind !== imageKind) return;
       try {
         const width = sampler.naturalWidth;
         const height = sampler.naturalHeight;
@@ -341,16 +353,18 @@ export class KmoniGifPreview {
         this.mappedPoints.forEach((entry, index) => {
           const marker = this.markerElements[index];
           const x = Math.floor(entry.x), y = Math.floor(entry.y);
-          if (!marker || x < 0 || y < 0 || x >= width || y >= height) return;
+          if (x < 0 || y < 0 || x >= width || y >= height) return;
           const offset = (y * width + x) * 4;
           if (pixels[offset + 3] === 0) return;
           const color = `rgb(${pixels[offset]}, ${pixels[offset + 1]}, ${pixels[offset + 2]})`;
-          marker.setAttribute('fill', color);
+          marker?.setAttribute('fill', color);
           sampledColors.set(`${entry.point.type}:${entry.point.code}`, color);
           sampled += 1;
         });
         this.onSampledColors?.(sampledColors);
-        this.elements.samplingStatus.textContent = `画像色反映 ${sampled.toLocaleString('ja-JP')}地点（ローカル）`;
+        const imageLabel = imageKind === 'jma_s' ? '震度' : '加速度';
+        this.elements.samplingStatus.textContent =
+          `${imageLabel}画像色反映 ${sampled.toLocaleString('ja-JP')}地点（ローカル）`;
       } catch (error) {
         console.warn('KMONI image pixel sampling failed.', error);
         this.onSampledColors?.(new Map());
@@ -360,7 +374,7 @@ export class KmoniGifPreview {
       }
     };
     sampler.onerror = () => {
-      if (generation !== this.samplingGeneration) return;
+      if (generation !== this.samplingGeneration || this.imageKind !== imageKind) return;
       this.onSampledColors?.(new Map());
       this.elements.samplingStatus.textContent = 'ローカル中継取得失敗';
       if (this.samplingImage === sampler) this.samplingImage = null;
@@ -377,15 +391,15 @@ export class KmoniGifPreview {
       sampler.src = `/__local_kmoni${remote.pathname}${remote.search}`;
     } catch (error) {
       console.warn('Invalid KMONI image URL.', error);
+      this.onSampledColors?.(new Map());
       this.elements.samplingStatus.textContent = '画像URL不正';
     }
   }
 
   private updateOverlayVisibility(): void {
     const hasPoints = this.mappedPoints.length > 0;
-    // 観測点座標データはリアルタイム震度画像用。最大加速度画像には重ねない。
-    const visible = this.overlayVisible && hasPoints &&
-      this.imageKind === 'jma_s' && this.elements.image.naturalWidth > 0;
+    // Intensity and acceleration GIFs use the same map coordinate layout.
+    const visible = this.overlayVisible && hasPoints && this.elements.image.naturalWidth > 0;
     if (visible) this.elements.stationOverlay.removeAttribute('hidden');
     else this.elements.stationOverlay.setAttribute('hidden', '');
     this.elements.overlayToggle.setAttribute('aria-pressed', String(this.overlayVisible));
