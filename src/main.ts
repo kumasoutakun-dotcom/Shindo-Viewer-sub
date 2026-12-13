@@ -208,9 +208,6 @@ app.innerHTML = `
               NIEDの画像を直接表示し、現在表示中の画像色を観測点マーカーの表示色に反映します。観測点の位置・画像座標データは <a href="https://github.com/ingen084/kyoshin-monitor-observation-points" target="_blank" rel="noopener noreferrer">ingen084/kyoshin-monitor-observation-points</a> を参照しています（MIT License）。マーカーの色は画像の表示色を反映したもので、観測点別の公式数値ではありません。
             </p>
           </div>
-          <p class="source-note">
-            マーカーの色は画像の表示色を反映したもので、観測点別の公式数値ではありません。
-          </p>
         </section>
       </div>
     </div>
