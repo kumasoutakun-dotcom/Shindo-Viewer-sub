@@ -2,6 +2,7 @@ import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { QuakeEvent } from '../services/types';
 import type { RealtimeIntensityObservation } from '../services/intensity/types';
+import type { KmoniObservationPoint } from '../services/kmoni/observation-points';
 
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTRIBUTION =
@@ -56,6 +57,7 @@ export class EarthquakeMap {
   private map: L.Map | null = null;
   private markers = L.layerGroup();
   private intensityMarkers = L.layerGroup();
+  private kmoniObservationMarkers = L.layerGroup();
   private markerByKey = new Map<string, L.CircleMarker>();
 
   constructor(private readonly elementId: string) {}
@@ -73,6 +75,9 @@ export class EarthquakeMap {
       scrollWheelZoom: false,
       zoomControl: true,
     });
+
+    const stationPane = this.map.createPane('kmoniObservationPointPane');
+    stationPane.style.zIndex = '390';
 
     L.tileLayer(TILE_URL, {
       maxZoom: 18,
@@ -130,6 +135,51 @@ export class EarthquakeMap {
     }
   }
 
+  updateKmoniObservationPoints(points: KmoniObservationPoint[]): number {
+    if (!this.map) return 0;
+    this.kmoniObservationMarkers.clearLayers();
+
+    let visibleCount = 0;
+    for (const point of points) {
+      if (point.isSuspended) continue;
+
+      const marker = L.circleMarker([point.latitude, point.longitude], {
+        pane: 'kmoniObservationPointPane',
+        radius: 2.8,
+        color: '#ffffff',
+        weight: 0.7,
+        opacity: 0.9,
+        fillColor: '#52657a',
+        fillOpacity: 0.86,
+      });
+
+      const network = point.type === 'kiK_net'
+        ? 'KiK-net'
+        : point.type === 'k_NET'
+          ? 'K-NET'
+          : '種別不明';
+      const imageCoordinate = point.imagePoint
+        ? `画像上の座標 ${point.imagePoint.x}, ${point.imagePoint.y}`
+        : '画像上の座標 未割当';
+
+      marker.bindPopup(
+        `<div class="quake-popup">
+          <strong>${escapeHtml(point.name)}</strong>
+          <span>${escapeHtml(network)} · ${escapeHtml(point.code)}</span>
+          <span>${escapeHtml(point.region)}${point.subRegion ? ` · ${escapeHtml(point.subRegion)}` : ''}</span>
+          <span>位置 ${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}</span>
+          <span>${escapeHtml(imageCoordinate)}</span>
+          <span>観測点の位置情報です。リアルタイム震度は表示していません。</span>
+        </div>`,
+      );
+
+      marker.addTo(this.kmoniObservationMarkers);
+      visibleCount += 1;
+    }
+
+    return visibleCount;
+  }
+
   updateIntensityObservations(observations: RealtimeIntensityObservation[]): void {
     if (!this.map) return;
     this.intensityMarkers.clearLayers();
@@ -169,6 +219,12 @@ export class EarthquakeMap {
       );
       marker.addTo(this.intensityMarkers);
     }
+  }
+
+  setKmoniStationsVisible(visible: boolean): void {
+    if (!this.map) return;
+    if (visible) this.kmoniObservationMarkers.addTo(this.map);
+    else this.map.removeLayer(this.kmoniObservationMarkers);
   }
 
   setIntensityLayerVisible(visible: boolean): void {

@@ -6,6 +6,7 @@ import { WolfxClient } from './services/wolfx/client';
 import { P2PQuakeClient } from './services/p2pquake/client';
 import { EarthquakeMap } from './components/earthquake-map';
 import { KmoniGifPreview } from './services/kmoni/gif-preview';
+import { loadKmoniObservationPoints } from './services/kmoni/observation-points';
 import type {
   AppState,
   ConnectionState,
@@ -66,7 +67,16 @@ app.innerHTML = `
             <p class="eyebrow">EARTHQUAKE HYPOCENTERS</p>
             <h2 id="map-title">震源マップ</h2>
           </div>
-          <span class="status-label muted">地震情報の座標</span>
+          <div class="map-heading-tools">
+            <span class="status-label muted" id="kmoni-station-status">観測点情報を取得中</span>
+            <button
+              class="station-toggle-button"
+              id="toggle-kmoni-stations"
+              type="button"
+              aria-pressed="false"
+              disabled
+            >観測点を表示</button>
+          </div>
         </div>
         <div class="epicenter-map" id="epicenter-map" role="application" aria-label="最新の地震情報に含まれる震源位置の地図"></div>
         <div class="map-legend">
@@ -78,7 +88,7 @@ app.innerHTML = `
           <span><i class="legend-dot intensity-6"></i> 震度6弱</span>
           <span><i class="legend-dot intensity-7"></i> 震度7</span>
         </div>
-        <p class="map-caption">丸印は地震情報に含まれる震源座標です。色は各地震で発表された最大震度を示し、現在の観測点ごとの揺れを表すものではありません。地図 © OpenStreetMap contributors。</p>
+        <p class="map-caption">大きな丸印は地震情報の震源座標です。灰色の小さな点は観測点の位置を示しますが、現在の揺れや震度を表すものではありません。地図 © OpenStreetMap contributors。</p>
       </section>
 
       <div class="side-column">
@@ -173,7 +183,7 @@ app.innerHTML = `
               <p id="kmoni-preview-message">最新時刻を確認しています。</p>
             </div>
             <p class="source-note">
-              GitHub Pagesを含む公開画面に表示します。NIEDの画像を原画像のまま直接読み込みます。画像の保存・中継・色の解析は行いません。
+              NIEDの画像を原画像のまま直接表示します。画像の保存・中継・色の解析は行いません。観測点の位置・画像座標データは <a href="https://github.com/ingen084/kyoshin-monitor-observation-points" target="_blank" rel="noopener noreferrer">ingen084/kyoshin-monitor-observation-points</a> を参照しています（MIT License）。個別地点の色・数値は抽出しません。
             </p>
           </div>
           <p class="source-note">
@@ -194,6 +204,32 @@ initializePwa();
 const store = new AppStore();
 const earthquakeMap = new EarthquakeMap('epicenter-map');
 earthquakeMap.initialize();
+
+const stationToggle = document.querySelector<HTMLButtonElement>('#toggle-kmoni-stations');
+const stationStatus = document.querySelector<HTMLElement>('#kmoni-station-status');
+if (stationToggle && stationStatus) {
+  stationToggle.addEventListener('click', () => {
+    const visible = stationToggle.getAttribute('aria-pressed') !== 'true';
+    earthquakeMap.setKmoniStationsVisible(visible);
+    stationToggle.setAttribute('aria-pressed', String(visible));
+    stationToggle.textContent = visible ? '観測点を非表示' : '観測点を表示';
+  });
+
+  const stationController = new AbortController();
+  const stationTimeout = window.setTimeout(() => stationController.abort(), 12_000);
+  void loadKmoniObservationPoints(stationController.signal)
+    .then((points) => {
+      const count = earthquakeMap.updateKmoniObservationPoints(points);
+      stationStatus.textContent = `観測点 ${count.toLocaleString('ja-JP')}地点`;
+      stationToggle.disabled = count === 0;
+    })
+    .catch((error: unknown) => {
+      console.warn('KMONI observation points could not be loaded.', error);
+      stationStatus.textContent = '観測点情報を取得できません';
+      stationToggle.disabled = true;
+    })
+    .finally(() => window.clearTimeout(stationTimeout));
+}
 
 {
   const image = document.querySelector<HTMLImageElement>('#kmoni-preview-image');

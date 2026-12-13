@@ -391,3 +391,50 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 24px
   .kmoni-preview-tab { padding-inline: 7px; }
   .kmoni-refresh-button { width: 100%; }
 }
+
+
+/* KMONI observation-point metadata layer */
+.map-heading-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.station-toggle-button {
+  min-height: 32px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: #e8ebf1;
+  color: #46556a;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.station-toggle-button[aria-pressed="true"] {
+  background: #dce5f1;
+  color: #314a68;
+}
+.station-toggle-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.station-toggle-button:focus-visible {
+  outline: 2px solid #52699d;
+  outline-offset: 2px;
+}
+@media (max-width: 420px) {
+  .map-heading-tools {
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .station-toggle-button {
+    min-height: 30px;
+    padding: 5px 9px;
+    font-size: 9px;
+  }
+}
