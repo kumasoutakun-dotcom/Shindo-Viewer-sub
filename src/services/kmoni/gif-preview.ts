@@ -113,7 +113,7 @@ export class KmoniGifPreview {
   };
 
   private readonly handleOverlayClick = (event: MouseEvent) => {
-    if (!this.overlayVisible || this.elements.stationOverlay.hidden || this.mappedPoints.length === 0) {
+    if (!this.overlayVisible || this.elements.stationOverlay.hasAttribute('hidden') || this.mappedPoints.length === 0) {
       return;
     }
 
@@ -261,7 +261,7 @@ export class KmoniGifPreview {
     const height = this.elements.image.naturalHeight;
     if (width <= 0 || height <= 0 || this.mappedPoints.length === 0) {
       this.elements.stationOverlay.replaceChildren();
-      this.elements.stationOverlay.hidden = true;
+      this.elements.stationOverlay.setAttribute('hidden', '');
       return;
     }
 
@@ -301,7 +301,8 @@ export class KmoniGifPreview {
   private updateOverlayVisibility(): void {
     const hasPoints = this.mappedPoints.length > 0;
     const visible = this.overlayVisible && hasPoints && this.elements.image.naturalWidth > 0;
-    this.elements.stationOverlay.hidden = !visible;
+    if (visible) this.elements.stationOverlay.removeAttribute('hidden');
+    else this.elements.stationOverlay.setAttribute('hidden', '');
     this.elements.overlayToggle.setAttribute('aria-pressed', String(this.overlayVisible));
     this.elements.overlayToggle.textContent = this.overlayVisible ? '観測点を非表示' : '観測点を表示';
   }
