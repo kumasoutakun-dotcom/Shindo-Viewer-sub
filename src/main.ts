@@ -70,6 +70,7 @@ app.innerHTML = `
           </div>
           <div class="map-heading-tools">
             <span class="status-label muted" id="kmoni-station-status">観測点情報を取得中</span>
+            <span class="status-label muted" id="kmoni-map-color-status">画像色取得待機中</span>
             <button
               class="station-toggle-button"
               id="toggle-kmoni-stations"
@@ -92,7 +93,7 @@ app.innerHTML = `
           <span><i class="legend-dot station-kiknet"></i> KiK-net</span>
           <span><i class="legend-dot station-unknown"></i> 種別不明</span>
         </div>
-        <p class="map-caption">大きな丸印は地震情報の震源座標です。小さな点は観測点の位置を示し、色はK-NET／KiK-netの種別を表します。観測点マーカーの色は現在の揺れや震度を表しません。地図 © OpenStreetMap contributors。</p>
+        <p class="map-caption">大きな丸印は地震情報の震源座標です。小さな点は観測点の位置です。通常はK-NET／KiK-netの種別色で表示し、ローカル開発環境でKMONI画像色を取得できた場合は、その色を地図上の各地点に反映します。画像色は参考表示であり、公式の震度数値ではありません。地図 © OpenStreetMap contributors。</p>
       </section>
 
       <div class="side-column">
@@ -228,6 +229,10 @@ earthquakeMap.initialize();
 
 const stationToggle = document.querySelector<HTMLButtonElement>('#toggle-kmoni-stations');
 const stationStatus = document.querySelector<HTMLElement>('#kmoni-station-status');
+const stationColorStatus = document.querySelector<HTMLElement>('#kmoni-map-color-status');
+if (stationColorStatus && !import.meta.env.DEV) {
+  stationColorStatus.textContent = '画像色取得はローカル限定';
+}
 if (stationToggle && stationStatus) {
   stationToggle.addEventListener('click', () => {
     const visible = stationToggle.getAttribute('aria-pressed') !== 'true';
@@ -287,6 +292,13 @@ if (stationToggle && stationStatus) {
       overlayCount,
       samplingStatus,
       stationDetail,
+    }, (colors) => {
+      const count = earthquakeMap.updateKmoniObservationColors(colors);
+      if (stationColorStatus) {
+        stationColorStatus.textContent = count > 0
+          ? `画像色反映 ${count.toLocaleString('ja-JP')}地点`
+          : '画像色未取得';
+      }
     });
     preview.setObservationPoints(loadedKmoniObservationPoints);
     kmoniGifPreview = preview;
