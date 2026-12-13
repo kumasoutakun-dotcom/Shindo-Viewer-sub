@@ -117,6 +117,28 @@ app.innerHTML = `
           <ul class="source-list" id="source-list"></ul>
           <p class="source-note">接続中でも、情報の網羅性・遅延の有無・安全性を保証するものではありません。</p>
         </section>
+
+        <section class="panel info-panel kmoni-panel" aria-labelledby="kmoni-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">NIED · OFFICIAL MONITOR</p>
+              <h2 id="kmoni-title">強震モニタ（KMONI）</h2>
+            </div>
+            <span class="status-label muted">公式サイト</span>
+          </div>
+          <p class="kmoni-description">
+            防災科研が公開する、日本全国の現在の揺れを確認できる公式モニタです。
+          </p>
+          <a
+            class="external-link-button"
+            href="https://www.kmoni.bosai.go.jp/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >KMONI公式画面を開く <span aria-hidden="true">↗</span></a>
+          <p class="source-note">
+            Shindo Viewer内の観測点別リアルタイム震度は未接続です。公式画面の画像を複製・解析した値は表示していません。
+          </p>
+        </section>
       </div>
     </div>
     <footer>

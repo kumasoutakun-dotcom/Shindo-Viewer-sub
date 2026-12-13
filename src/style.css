@@ -234,3 +234,36 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 24px
 @media (max-width: 390px) {
   .install-button { padding: 5px 7px; font-size: 8px; }
 }
+
+
+/* Official KMONI reference link */
+.kmoni-description {
+  margin: 13px 0;
+  color: #666772;
+  font-size: 12px;
+  line-height: 1.75;
+}
+.external-link-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #e2e7f7;
+  color: #34466f;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+  transition: background-color .15s ease;
+}
+.external-link-button:hover { background: #d6def2; }
+.external-link-button:focus-visible {
+  outline: 2px solid #52699d;
+  outline-offset: 3px;
+}

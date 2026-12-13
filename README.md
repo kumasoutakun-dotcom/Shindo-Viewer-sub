@@ -31,6 +31,8 @@ Ranrog Lite を参考に、ブラウザーで動作する地震情報・震度�
 - NIED's current [Kyoshin Monitor usage guidance](https://www.kyoshin.bosai.go.jp/ja/about_kmoni/) asks users not to extract individual station values from monitor colors and publish or redistribute the processed values. This project does not use image-color extraction.
 - A [2023 NIED technical presentation](https://www.data.jma.go.jp/eqev/data/study-panel/eew-hyoka/r01/shiryou3-2.pdf#page=8) describes a numerical Web API for observation values by time and station code. It does not provide a current public endpoint or general access instructions, so the provider remains disconnected pending a verified access route.
 - The [JMA high-frequency XML feed](https://xml.kishou.go.jp/xmlpull) is a public PULL feed updated every minute. It distributes JMA bulletins, not continuous one-second station measurements, so it is not treated as a substitute for realtime intensity.
+- The Qiita article [強震モニタの画像から震度と地点を特定するまで](https://qiita.com/ingen084/items/7e91f8da2996972ac586) is retained as a technical reference for observation-point coordinate matching and color-table concepts. The article notes that its legacy smartphone API is not recommended; this project does not depend on that API or implement extraction and redistribution of station values from KMONI imagery.
+- The app links to the [official KMONI viewer](https://www.kmoni.bosai.go.jp/) rather than copying or reprocessing its monitor content. This provides direct access while a permitted numerical data source remains unverified.
 
 ## Progressive Web App
 
