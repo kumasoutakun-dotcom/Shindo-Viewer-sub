@@ -1,5 +1,6 @@
 import '@material/web/all.js';
 import './style.css';
+import { initializePwa } from './services/pwa';
 import { AppStore } from './services/store';
 import { WolfxClient } from './services/wolfx/client';
 import { P2PQuakeClient } from './services/p2pquake/client';
@@ -26,6 +27,7 @@ app.innerHTML = `
       </div>
     </div>
     <div class="header-right">
+      <button id="install-app-button" class="install-button" type="button" hidden>アプリをインストール</button>
       <div class="connection-pill" id="wolfx-header"><span class="status-dot"></span> Wolfx 接続中</div>
       <div class="connection-pill" id="p2p-header"><span class="status-dot"></span> P2P 接続中</div>
       <div class="clock" id="clock">--:--:--</div>
@@ -123,6 +125,8 @@ app.innerHTML = `
     </footer>
   </main>
 `;
+
+initializePwa();
 
 const store = new AppStore();
 const earthquakeMap = new EarthquakeMap('epicenter-map');

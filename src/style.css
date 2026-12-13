@@ -206,3 +206,31 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 24px
 @media (max-width: 390px) {
   .epicenter-map { height: 290px; }
 }
+
+
+/* PWA install action */
+.install-button {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 12px;
+  background: #e2e7f7;
+  color: #34466f;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.install-button[hidden] { display: none !important; }
+.install-button:hover { background: #d6def2; }
+.install-button:focus-visible {
+  outline: 2px solid #52699d;
+  outline-offset: 2px;
+}
+.install-button:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 650px) {
+  .install-button { padding: 6px 8px; font-size: 9px; }
+}
+@media (max-width: 390px) {
+  .install-button { padding: 5px 7px; font-size: 8px; }
+}

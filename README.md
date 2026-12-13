@@ -25,6 +25,20 @@ Ranrog Lite を参考に、ブラウザーで動作する地震情報・震度�
 - 震源マップと観測点別リアルタイム震度は別レイヤーとして扱う。
 - 地震・津波情報は参考表示です。災害時は気象庁・自治体等の公式情報を優先してください。
 
+## Realtime intensity status
+
+- The map layer and provider interface are prepared, but no realtime station-value feed is connected yet.
+- NIED's current [Kyoshin Monitor usage guidance](https://www.kyoshin.bosai.go.jp/ja/about_kmoni/) asks users not to extract individual station values from monitor colors and publish or redistribute the processed values. This project does not use image-color extraction.
+- A [2023 NIED technical presentation](https://www.data.jma.go.jp/eqev/data/study-panel/eew-hyoka/r01/shiryou3-2.pdf#page=8) describes a numerical Web API for observation values by time and station code. It does not provide a current public endpoint or general access instructions, so the provider remains disconnected pending a verified access route.
+- The [JMA high-frequency XML feed](https://xml.kishou.go.jp/xmlpull) is a public PULL feed updated every minute. It distributes JMA bulletins, not continuous one-second station measurements, so it is not treated as a substitute for realtime intensity.
+
+## Progressive Web App
+
+- The app includes a web manifest, an install action when the browser supports it, and a service worker.
+- The service worker caches the app shell and same-origin built assets so the interface can reopen offline after the app has been loaded online.
+- External data feeds and OpenStreetMap tiles are not cached. Offline use therefore does not provide current earthquake data or offline map tiles.
+- The service worker does not keep the app running after it is closed and does not provide background monitoring or push alerts.
+
 ## Development
 
 ```sh
