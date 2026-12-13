@@ -14,6 +14,7 @@ interface KmoniGifPreviewElements {
   stationOverlay: SVGSVGElement;
   overlayToggle: HTMLButtonElement;
   overlayCount: HTMLElement;
+  samplingStatus: HTMLElement;
   stationDetail: HTMLElement;
 }
 
@@ -89,6 +90,7 @@ export class KmoniGifPreview {
   private readonly samplingCanvas = document.createElement('canvas');
   private readonly samplingContext = this.samplingCanvas.getContext('2d', { willReadFrequently: true });
   private samplingImage: HTMLImageElement | null = null;
+  private samplingGeneration = 0;
 
   private readonly handleRefresh = () => {
     void this.refresh(true);
@@ -178,6 +180,7 @@ export class KmoniGifPreview {
     }
 
     this.requestId += 1;
+    this.samplingGeneration += 1;
     this.elements.refreshButton.removeEventListener('click', this.handleRefresh);
     this.elements.intensityTab.removeEventListener('click', this.handleIntensity);
     this.elements.accelerationTab.removeEventListener('click', this.handleAcceleration);
@@ -242,7 +245,6 @@ export class KmoniGifPreview {
         if (!loaded) continue;
 
         this.elements.image.src = imageUrl(timestamp, this.imageKind);
-        this.sampleObservationColors(imageUrl(timestamp, this.imageKind));
         this.elements.stage.hidden = false;
         this.elements.image.hidden = false;
         this.elements.message.hidden = true;
@@ -251,6 +253,7 @@ export class KmoniGifPreview {
         this.updateFreshnessStatus(timestamp);
         if (this.elements.image.complete && this.elements.image.naturalWidth > 0) {
           this.renderObservationOverlay();
+          this.sampleObservationColors(imageUrl(timestamp, this.imageKind));
         }
         return;
       }
@@ -298,39 +301,50 @@ export class KmoniGifPreview {
   }
 
   private sampleObservationColors(url = this.elements.image.currentSrc || this.elements.image.src): void {
-    if (this.imageKind !== 'jma_s' || !url || this.mappedPoints.length === 0 || !this.samplingContext) return;
+    const generation = ++this.samplingGeneration;
+    if (this.imageKind !== 'jma_s' || !url || this.mappedPoints.length === 0 || !this.samplingContext) {
+      this.elements.samplingStatus.textContent = '色取得対象外';
+      return;
+    }
 
-    // 表示用imgとは別にCORS付き画像を読み込み、読み取り可能な場合だけ現在フレームの色を反映する。
-    // 配信元がCORSを許可しない場合も、通常のGIF表示や観測点オーバーレイには影響させない。
+    this.elements.samplingStatus.textContent = '画像の色を取得中…';
     const sampler = new Image();
     sampler.crossOrigin = 'anonymous';
-    sampler.referrerPolicy = 'no-referrer';
     this.samplingImage = sampler;
+
     sampler.onload = () => {
-      if (this.samplingImage !== sampler || this.imageKind !== 'jma_s') return;
+      if (generation !== this.samplingGeneration || this.samplingImage !== sampler || this.imageKind !== 'jma_s') return;
       try {
         const width = sampler.naturalWidth;
         const height = sampler.naturalHeight;
-        if (!width || !height) return;
+        if (!width || !height) throw new Error('画像サイズを取得できません');
         this.samplingCanvas.width = width;
         this.samplingCanvas.height = height;
-        this.samplingContext?.drawImage(sampler, 0, 0, width, height);
-        const pixels = this.samplingContext?.getImageData(0, 0, width, height).data;
-        if (!pixels) return;
-
+        const context = this.samplingContext;
+        if (!context) throw new Error('Canvasを初期化できません');
+        context.drawImage(sampler, 0, 0, width, height);
+        const pixels = context.getImageData(0, 0, width, height).data;
+        let sampled = 0;
         this.mappedPoints.forEach((entry, index) => {
           const marker = this.markerElements[index];
-          if (!marker || entry.x < 0 || entry.y < 0 || entry.x >= width || entry.y >= height) return;
-          const offset = (Math.floor(entry.y) * width + Math.floor(entry.x)) * 4;
-          const alpha = pixels[offset + 3];
-          if (alpha === 0) return;
-          marker.setAttribute('fill', `rgb(${pixels[offset]}, ${pixels[offset + 1]}, ${pixels[offset + 2]})`);
+          const x = Math.floor(entry.x), y = Math.floor(entry.y);
+          if (!marker || x < 0 || y < 0 || x >= width || y >= height) return;
+          const offset = (y * width + x) * 4;
+          if (pixels[offset + 3] === 0) return;
+          marker.setAttribute('fill', `rgb(\${pixels[offset]}, \${pixels[offset + 1]}, \${pixels[offset + 2]})`);
+          sampled += 1;
         });
-      } catch {
-        // CORS制限などで画素を読めない場合は、種別ごとの既定色を維持する。
+        this.elements.samplingStatus.textContent = `画像色反映 \${sampled.toLocaleString('ja-JP')}地点`;
+      } catch (error) {
+        console.warn('KMONI image pixel sampling failed.', error);
+        this.elements.samplingStatus.textContent = '色取得失敗（CORS制限等）';
+      } finally {
+        if (this.samplingImage === sampler) this.samplingImage = null;
       }
     };
     sampler.onerror = () => {
+      if (generation !== this.samplingGeneration) return;
+      this.elements.samplingStatus.textContent = '色取得失敗（画像読込エラー）';
       if (this.samplingImage === sampler) this.samplingImage = null;
     };
     sampler.src = url;
