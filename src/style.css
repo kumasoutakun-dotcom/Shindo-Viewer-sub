@@ -441,3 +441,60 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 24px
     font-size: 9px;
   }
 }
+
+
+/* KMONI image-coordinate station overlay */
+.kmoni-preview-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex: 0 0 auto;
+}
+.kmoni-preview-meta {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.kmoni-image-stage {
+  position: relative;
+  width: 100%;
+  line-height: 0;
+  overflow: hidden;
+}
+.kmoni-image-stage[hidden] { display: none !important; }
+.kmoni-image-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+.kmoni-station-overlay {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: all;
+  touch-action: manipulation;
+  cursor: crosshair;
+}
+.kmoni-station-overlay[hidden] { display: none !important; }
+.kmoni-station-detail {
+  margin: 9px 2px 0;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: #f0f2f7;
+  color: #4d5360;
+  font-size: 11px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.kmoni-station-detail[hidden] { display: none !important; }
+@media (max-width: 420px) {
+  .kmoni-preview-toolbar { align-items: stretch; flex-direction: column; }
+  .kmoni-preview-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .kmoni-preview-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .kmoni-preview-actions > button { min-width: 0; padding-inline: 7px; }
+}

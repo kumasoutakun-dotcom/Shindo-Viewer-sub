@@ -1,18 +1,34 @@
+import type { KmoniObservationPoint } from './observation-points';
+
 type KmoniImageKind = 'jma_s' | 'acmap_s';
 
 interface KmoniGifPreviewElements {
   image: HTMLImageElement;
+  stage: HTMLElement;
   badge: HTMLElement;
   message: HTMLElement;
   updatedAt: HTMLElement;
   refreshButton: HTMLButtonElement;
   intensityTab: HTMLButtonElement;
   accelerationTab: HTMLButtonElement;
+  stationOverlay: SVGSVGElement;
+  overlayToggle: HTMLButtonElement;
+  overlayCount: HTMLElement;
+  stationDetail: HTMLElement;
+}
+
+interface MappedObservationPoint {
+  point: KmoniObservationPoint;
+  x: number;
+  y: number;
 }
 
 const REFRESH_INTERVAL_MS = 2_000;
 const MAX_LOOKBACK_SECONDS = 20;
 const IMAGE_BASE_URL = 'https://www.lmoni.bosai.go.jp/img_svr/data/map_img/RealTimeImg/';
+const IMAGE_POINT_REFERENCE_WIDTH = 400;
+const IMAGE_POINT_REFERENCE_HEIGHT = 400;
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 function getJstTimestamp(offsetSeconds = 0): string {
   // Calculate in JST regardless of the device's configured time zone.
@@ -49,12 +65,28 @@ function timestampAgeSeconds(timestamp: string): number {
   return Math.max(0, (Date.now() - date.getTime()) / 1000);
 }
 
+function observationPointColor(type: string): string {
+  if (type === 'k_NET') return '#c87536';
+  if (type === 'kiK_net') return '#3979b8';
+  return '#858995';
+}
+
+function networkName(type: string): string {
+  if (type === 'k_NET') return 'K-NET';
+  if (type === 'kiK_net') return 'KiK-net';
+  return '種別不明';
+}
+
 export class KmoniGifPreview {
   private timer: number | null = null;
   private loading = false;
   private displayedTimestamp: string | null = null;
   private imageKind: KmoniImageKind = 'jma_s';
   private requestId = 0;
+  private observationPoints: KmoniObservationPoint[] = [];
+  private mappedPoints: MappedObservationPoint[] = [];
+  private overlayVisible = true;
+  private overlayRenderKey = '';
 
   private readonly handleRefresh = () => {
     void this.refresh(true);
@@ -68,6 +100,57 @@ export class KmoniGifPreview {
     this.selectImageKind('acmap_s');
   };
 
+  private readonly handleOverlayToggle = () => {
+    this.overlayVisible = !this.overlayVisible;
+    this.updateOverlayVisibility();
+  };
+
+  private readonly handleImageLoad = () => {
+    this.elements.stage.hidden = false;
+    this.elements.image.hidden = false;
+    this.elements.message.hidden = true;
+    this.renderObservationOverlay();
+  };
+
+  private readonly handleOverlayClick = (event: MouseEvent) => {
+    if (!this.overlayVisible || this.elements.stationOverlay.hidden || this.mappedPoints.length === 0) {
+      return;
+    }
+
+    const bounds = this.elements.stationOverlay.getBoundingClientRect();
+    if (bounds.width <= 0 || bounds.height <= 0) return;
+
+    const imageX = ((event.clientX - bounds.left) / bounds.width) * this.elements.image.naturalWidth;
+    const imageY = ((event.clientY - bounds.top) / bounds.height) * this.elements.image.naturalHeight;
+    const scaleX = bounds.width / this.elements.image.naturalWidth;
+    const scaleY = bounds.height / this.elements.image.naturalHeight;
+
+    let nearest: MappedObservationPoint | null = null;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (const candidate of this.mappedPoints) {
+      const dx = (candidate.x - imageX) * scaleX;
+      const dy = (candidate.y - imageY) * scaleY;
+      const distance = Math.hypot(dx, dy);
+      if (distance < nearestDistance) {
+        nearest = candidate;
+        nearestDistance = distance;
+      }
+    }
+
+    // Use a screen-space radius so the touch target remains usable on phones.
+    if (!nearest || nearestDistance > 14) return;
+
+    const point = nearest.point;
+    const detail = [
+      `${point.name}（${networkName(point.type)}・${point.code}）`,
+      `${point.region}${point.subRegion ? `・${point.subRegion}` : ''}`,
+      `緯度 ${point.latitude.toFixed(4)} / 経度 ${point.longitude.toFixed(4)}`,
+      point.imagePoint ? `画像座標 ${point.imagePoint.x}, ${point.imagePoint.y}` : '',
+    ].filter(Boolean);
+    this.elements.stationDetail.textContent = detail.join('　');
+    this.elements.stationDetail.hidden = false;
+  };
+
   constructor(private readonly elements: KmoniGifPreviewElements) {}
 
   start(): void {
@@ -76,7 +159,11 @@ export class KmoniGifPreview {
     this.elements.refreshButton.addEventListener('click', this.handleRefresh);
     this.elements.intensityTab.addEventListener('click', this.handleIntensity);
     this.elements.accelerationTab.addEventListener('click', this.handleAcceleration);
+    this.elements.overlayToggle.addEventListener('click', this.handleOverlayToggle);
+    this.elements.image.addEventListener('load', this.handleImageLoad);
+    this.elements.stationOverlay.addEventListener('click', this.handleOverlayClick);
 
+    this.updateOverlayVisibility();
     void this.refresh();
     this.timer = window.setInterval(() => void this.refresh(), REFRESH_INTERVAL_MS);
   }
@@ -91,6 +178,28 @@ export class KmoniGifPreview {
     this.elements.refreshButton.removeEventListener('click', this.handleRefresh);
     this.elements.intensityTab.removeEventListener('click', this.handleIntensity);
     this.elements.accelerationTab.removeEventListener('click', this.handleAcceleration);
+    this.elements.overlayToggle.removeEventListener('click', this.handleOverlayToggle);
+    this.elements.image.removeEventListener('load', this.handleImageLoad);
+    this.elements.stationOverlay.removeEventListener('click', this.handleOverlayClick);
+  }
+
+  setObservationPoints(points: KmoniObservationPoint[]): void {
+    this.observationPoints = points;
+    this.mappedPoints = points
+      .filter((point) => !point.isSuspended && point.imagePoint !== null)
+      .map((point) => ({
+        point,
+        x: (point.imagePoint?.x ?? 0) * (this.elements.image.naturalWidth || IMAGE_POINT_REFERENCE_WIDTH) / IMAGE_POINT_REFERENCE_WIDTH,
+        y: (point.imagePoint?.y ?? 0) * (this.elements.image.naturalHeight || IMAGE_POINT_REFERENCE_HEIGHT) / IMAGE_POINT_REFERENCE_HEIGHT,
+      }));
+
+    const activeCount = points.filter((point) => !point.isSuspended).length;
+    this.elements.overlayCount.textContent =
+      `画像配置 ${this.mappedPoints.length.toLocaleString('ja-JP')} / ${activeCount.toLocaleString('ja-JP')}地点`;
+    this.elements.overlayToggle.disabled = this.mappedPoints.length === 0;
+    this.overlayRenderKey = '';
+    this.renderObservationOverlay();
+    this.updateOverlayVisibility();
   }
 
   private selectImageKind(kind: KmoniImageKind): void {
@@ -129,11 +238,15 @@ export class KmoniGifPreview {
         if (!loaded) continue;
 
         this.elements.image.src = imageUrl(timestamp, this.imageKind);
+        this.elements.stage.hidden = false;
         this.elements.image.hidden = false;
         this.elements.message.hidden = true;
         this.displayedTimestamp = timestamp;
         this.elements.updatedAt.textContent = formatTimestamp(timestamp);
         this.updateFreshnessStatus(timestamp);
+        if (this.elements.image.complete && this.elements.image.naturalWidth > 0) {
+          this.renderObservationOverlay();
+        }
         return;
       }
 
@@ -141,6 +254,56 @@ export class KmoniGifPreview {
     } finally {
       if (requestId === this.requestId) this.loading = false;
     }
+  }
+
+  private renderObservationOverlay(): void {
+    const width = this.elements.image.naturalWidth;
+    const height = this.elements.image.naturalHeight;
+    if (width <= 0 || height <= 0 || this.mappedPoints.length === 0) {
+      this.elements.stationOverlay.replaceChildren();
+      this.elements.stationOverlay.hidden = true;
+      return;
+    }
+
+    const renderKey = `${width}x${height}:${this.mappedPoints.length}`;
+    if (renderKey === this.overlayRenderKey) {
+      this.updateOverlayVisibility();
+      return;
+    }
+
+    this.overlayRenderKey = renderKey;
+    const scaleX = width / IMAGE_POINT_REFERENCE_WIDTH;
+    const scaleY = height / IMAGE_POINT_REFERENCE_HEIGHT;
+    this.mappedPoints = this.mappedPoints.map((entry) => ({
+      ...entry,
+      x: (entry.point.imagePoint?.x ?? 0) * scaleX,
+      y: (entry.point.imagePoint?.y ?? 0) * scaleY,
+    }));
+
+    this.elements.stationOverlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    const fragment = document.createDocumentFragment();
+    for (const entry of this.mappedPoints) {
+      const marker = document.createElementNS(SVG_NAMESPACE, 'circle');
+      marker.setAttribute('cx', String(entry.x));
+      marker.setAttribute('cy', String(entry.y));
+      marker.setAttribute('r', '2.5');
+      marker.setAttribute('fill', observationPointColor(entry.point.type));
+      marker.setAttribute('stroke', '#ffffff');
+      marker.setAttribute('stroke-width', '0.8');
+      marker.setAttribute('vector-effect', 'non-scaling-stroke');
+      marker.setAttribute('pointer-events', 'none');
+      fragment.append(marker);
+    }
+    this.elements.stationOverlay.replaceChildren(fragment);
+    this.updateOverlayVisibility();
+  }
+
+  private updateOverlayVisibility(): void {
+    const hasPoints = this.mappedPoints.length > 0;
+    const visible = this.overlayVisible && hasPoints && this.elements.image.naturalWidth > 0;
+    this.elements.stationOverlay.hidden = !visible;
+    this.elements.overlayToggle.setAttribute('aria-pressed', String(this.overlayVisible));
+    this.elements.overlayToggle.textContent = this.overlayVisible ? '観測点を非表示' : '観測点を表示';
   }
 
   private probeImage(url: string): Promise<boolean> {
@@ -177,6 +340,6 @@ export class KmoniGifPreview {
     this.elements.badge.textContent = label;
     this.elements.badge.className = `status-label ${warning ? 'warning' : 'muted'}`;
     this.elements.message.textContent = message;
-    this.elements.message.hidden = !warning && this.elements.image.hidden;
+    this.elements.message.hidden = !warning && this.elements.stage.hidden;
   }
 }

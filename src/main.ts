@@ -7,6 +7,7 @@ import { P2PQuakeClient } from './services/p2pquake/client';
 import { EarthquakeMap } from './components/earthquake-map';
 import { KmoniGifPreview } from './services/kmoni/gif-preview';
 import { loadKmoniObservationPoints } from './services/kmoni/observation-points';
+import type { KmoniObservationPoint } from './services/kmoni/observation-points';
 import type {
   AppState,
   ConnectionState,
@@ -178,13 +179,30 @@ app.innerHTML = `
                 <button class="kmoni-preview-tab" id="kmoni-intensity-tab" type="button" aria-pressed="true">リアルタイム震度</button>
                 <button class="kmoni-preview-tab" id="kmoni-acceleration-tab" type="button" aria-pressed="false">最大加速度</button>
               </div>
-              <button class="kmoni-refresh-button" id="kmoni-refresh-button" type="button">更新</button>
+              <div class="kmoni-preview-actions">
+                <button class="kmoni-preview-tab" id="kmoni-overlay-toggle" type="button" aria-pressed="true" disabled>観測点を非表示</button>
+                <button class="kmoni-refresh-button" id="kmoni-refresh-button" type="button">更新</button>
+              </div>
             </div>
-            <div class="kmoni-preview-meta">データ時刻 <time id="kmoni-preview-time">---</time></div>
+            <div class="kmoni-preview-meta">
+              <span>データ時刻 <time id="kmoni-preview-time">---</time></span>
+              <span id="kmoni-overlay-count">観測点データ取得中</span>
+            </div>
             <div class="kmoni-image-frame">
-              <img id="kmoni-preview-image" alt="防災科研KMONIの公式画像" hidden />
+              <div id="kmoni-image-stage" class="kmoni-image-stage" hidden>
+                <img id="kmoni-preview-image" alt="防災科研KMONIの公式画像" />
+                <svg
+                  id="kmoni-station-overlay"
+                  class="kmoni-station-overlay"
+                  viewBox="0 0 400 400"
+                  preserveAspectRatio="none"
+                  role="img"
+                  aria-label="K-NETとKiK-netの観測点位置。マーカーをタップすると地点情報を表示します。"
+                ></svg>
+              </div>
               <p id="kmoni-preview-message">最新時刻を確認しています。</p>
             </div>
+            <p id="kmoni-station-detail" class="kmoni-station-detail" aria-live="polite" hidden></p>
             <p class="source-note">
               NIEDの画像を原画像のまま直接表示します。画像の保存・中継・色の解析は行いません。観測点の位置・画像座標データは <a href="https://github.com/ingen084/kyoshin-monitor-observation-points" target="_blank" rel="noopener noreferrer">ingen084/kyoshin-monitor-observation-points</a> を参照しています（MIT License）。個別地点の色・数値は抽出しません。
             </p>
@@ -205,6 +223,8 @@ app.innerHTML = `
 initializePwa();
 
 const store = new AppStore();
+let loadedKmoniObservationPoints: KmoniObservationPoint[] = [];
+let kmoniGifPreview: KmoniGifPreview | null = null;
 const earthquakeMap = new EarthquakeMap('epicenter-map');
 earthquakeMap.initialize();
 
@@ -222,6 +242,8 @@ if (stationToggle && stationStatus) {
   const stationTimeout = window.setTimeout(() => stationController.abort(), 12_000);
   void loadKmoniObservationPoints(stationController.signal)
     .then((points) => {
+      loadedKmoniObservationPoints = points;
+      kmoniGifPreview?.setObservationPoints(points);
       const count = earthquakeMap.updateKmoniObservationPoints(points);
       stationStatus.textContent = `観測点 ${count.toLocaleString('ja-JP')}地点`;
       stationToggle.disabled = count === 0;
@@ -242,19 +264,34 @@ if (stationToggle && stationStatus) {
   const refreshButton = document.querySelector<HTMLButtonElement>('#kmoni-refresh-button');
   const intensityTab = document.querySelector<HTMLButtonElement>('#kmoni-intensity-tab');
   const accelerationTab = document.querySelector<HTMLButtonElement>('#kmoni-acceleration-tab');
+  const stage = document.querySelector<HTMLElement>('#kmoni-image-stage');
+  const stationOverlay = document.querySelector<SVGSVGElement>('#kmoni-station-overlay');
+  const overlayToggle = document.querySelector<HTMLButtonElement>('#kmoni-overlay-toggle');
+  const overlayCount = document.querySelector<HTMLElement>('#kmoni-overlay-count');
+  const stationDetail = document.querySelector<HTMLElement>('#kmoni-station-detail');
 
-  if (image && badge && message && updatedAt && refreshButton && intensityTab && accelerationTab) {
-    const kmoniPreview = new KmoniGifPreview({
+  if (
+    image && badge && message && updatedAt && refreshButton && intensityTab &&
+    accelerationTab && stage && stationOverlay && overlayToggle && overlayCount && stationDetail
+  ) {
+    const preview = new KmoniGifPreview({
       image,
+      stage,
       badge,
       message,
       updatedAt,
       refreshButton,
       intensityTab,
       accelerationTab,
+      stationOverlay,
+      overlayToggle,
+      overlayCount,
+      stationDetail,
     });
-    kmoniPreview.start();
-    window.addEventListener('pagehide', () => kmoniPreview.stop(), { once: true });
+    preview.setObservationPoints(loadedKmoniObservationPoints);
+    kmoniGifPreview = preview;
+    preview.start();
+    window.addEventListener('pagehide', () => preview.stop(), { once: true });
   }
 }
 
