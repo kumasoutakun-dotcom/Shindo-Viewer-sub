@@ -5,6 +5,7 @@ import { AppStore } from './services/store';
 import { WolfxClient } from './services/wolfx/client';
 import { P2PQuakeClient } from './services/p2pquake/client';
 import { EarthquakeMap } from './components/earthquake-map';
+import { KmoniGifPreview } from './services/kmoni/gif-preview';
 import type {
   AppState,
   ConnectionState,
@@ -151,8 +152,34 @@ app.innerHTML = `
             target="_blank"
             rel="noopener noreferrer"
           >KMONI公式画面を開く <span aria-hidden="true">↗</span></a>
+          ${import.meta.env.DEV ? `
+          <div class="kmoni-gif-preview" aria-label="個人用KMONI画像プレビュー">
+            <div class="kmoni-preview-heading">
+              <div>
+                <p class="eyebrow">LOCAL DEVELOPMENT ONLY</p>
+                <h3>個人用GIFプレビュー</h3>
+              </div>
+              <span class="status-label muted" id="kmoni-preview-badge">起動待ち</span>
+            </div>
+            <div class="kmoni-preview-toolbar">
+              <div class="kmoni-preview-tabs" role="group" aria-label="表示画像">
+                <button class="kmoni-preview-tab" id="kmoni-intensity-tab" type="button" aria-pressed="true">リアルタイム震度</button>
+                <button class="kmoni-preview-tab" id="kmoni-acceleration-tab" type="button" aria-pressed="false">最大加速度</button>
+              </div>
+              <button class="kmoni-refresh-button" id="kmoni-refresh-button" type="button">更新</button>
+            </div>
+            <div class="kmoni-preview-meta">データ時刻 <time id="kmoni-preview-time">---</time></div>
+            <div class="kmoni-image-frame">
+              <img id="kmoni-preview-image" alt="防災科研KMONIの公式画像" hidden />
+              <p id="kmoni-preview-message">最新時刻を確認しています。</p>
+            </div>
+            <p class="source-note">
+              開発環境限定の個人用プレビューです。NIEDの画像を原画像のまま直接読み込みます。画像の保存・中継・色の解析は行いません。
+            </p>
+          </div>
+          ` : ''}
           <p class="source-note">
-            Shindo Viewer内の観測点別リアルタイム震度は未接続です。公式画面の画像を複製・解析した値は表示していません。
+            Shindo Viewer内の観測点別リアルタイム震度は未接続です。公式画像から観測点別の数値は抽出していません。
           </p>
         </section>
       </div>
@@ -169,6 +196,30 @@ initializePwa();
 const store = new AppStore();
 const earthquakeMap = new EarthquakeMap('epicenter-map');
 earthquakeMap.initialize();
+
+if (import.meta.env.DEV) {
+  const image = document.querySelector<HTMLImageElement>('#kmoni-preview-image');
+  const badge = document.querySelector<HTMLElement>('#kmoni-preview-badge');
+  const message = document.querySelector<HTMLElement>('#kmoni-preview-message');
+  const updatedAt = document.querySelector<HTMLElement>('#kmoni-preview-time');
+  const refreshButton = document.querySelector<HTMLButtonElement>('#kmoni-refresh-button');
+  const intensityTab = document.querySelector<HTMLButtonElement>('#kmoni-intensity-tab');
+  const accelerationTab = document.querySelector<HTMLButtonElement>('#kmoni-acceleration-tab');
+
+  if (image && badge && message && updatedAt && refreshButton && intensityTab && accelerationTab) {
+    const kmoniPreview = new KmoniGifPreview({
+      image,
+      badge,
+      message,
+      updatedAt,
+      refreshButton,
+      intensityTab,
+      accelerationTab,
+    });
+    kmoniPreview.start();
+    window.addEventListener('pagehide', () => kmoniPreview.stop(), { once: true });
+  }
+}
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => {

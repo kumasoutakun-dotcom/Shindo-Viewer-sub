@@ -296,3 +296,98 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 24px
   font-size: 10px;
   line-height: 1.5;
 }
+
+
+/* Local-only KMONI GIF preview */
+.kmoni-gif-preview {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid #e5e5eb;
+  border-radius: 12px;
+  background: #fafaff;
+}
+.kmoni-preview-heading,
+.kmoni-preview-toolbar,
+.kmoni-preview-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.kmoni-preview-heading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.kmoni-preview-heading .eyebrow { margin-bottom: 4px; }
+.kmoni-preview-toolbar { margin-top: 13px; }
+.kmoni-preview-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.kmoni-preview-tab,
+.kmoni-refresh-button {
+  min-height: 34px;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: #f0f0f3;
+  color: #5d5e68;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.kmoni-preview-tab[aria-pressed="true"] {
+  background: #dfe5f7;
+  color: #34466f;
+  font-weight: 700;
+}
+.kmoni-refresh-button {
+  flex: 0 0 auto;
+  background: #e2e7f7;
+  color: #34466f;
+  font-weight: 600;
+}
+.kmoni-preview-tab:focus-visible,
+.kmoni-refresh-button:focus-visible {
+  outline: 2px solid #52699d;
+  outline-offset: 2px;
+}
+.kmoni-preview-meta {
+  justify-content: flex-start;
+  margin: 10px 1px 7px;
+  color: #777985;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.kmoni-image-frame {
+  display: grid;
+  min-height: 170px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #eef0f4;
+}
+.kmoni-image-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.kmoni-image-frame img[hidden] { display: none; }
+.kmoni-image-frame p {
+  margin: 0;
+  padding: 22px 14px;
+  color: #777985;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+}
+.kmoni-image-frame p[hidden] { display: none; }
+@media (max-width: 420px) {
+  .kmoni-preview-toolbar { align-items: stretch; flex-direction: column; }
+  .kmoni-preview-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .kmoni-preview-tab { padding-inline: 7px; }
+  .kmoni-refresh-button { width: 100%; }
+}

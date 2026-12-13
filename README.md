@@ -32,7 +32,9 @@ Ranrog Lite を参考に、ブラウザーで動作する地震情報・震度�
 - A [2023 NIED technical presentation](https://www.data.jma.go.jp/eqev/data/study-panel/eew-hyoka/r01/shiryou3-2.pdf#page=8) describes a numerical Web API for observation values by time and station code. It does not provide a current public endpoint or general access instructions, so the provider remains disconnected pending a verified access route.
 - The [JMA high-frequency XML feed](https://xml.kishou.go.jp/xmlpull) is a public PULL feed updated every minute. It distributes JMA bulletins, not continuous one-second station measurements, so it is not treated as a substitute for realtime intensity.
 - The Qiita article [強震モニタの画像から震度と地点を特定するまで](https://qiita.com/ingen084/items/7e91f8da2996972ac586) is retained as a technical reference for observation-point coordinate matching and color-table concepts. The article notes that its legacy smartphone API is not recommended; this project does not depend on that API or implement extraction and redistribution of station values from KMONI imagery.
-- The app links to the [official KMONI viewer](https://www.kmoni.bosai.go.jp/) rather than copying or reprocessing its monitor content. This provides direct access while a permitted numerical data source remains unverified.
+- The app links to the [official KMONI viewer](https://www.kmoni.bosai.go.jp/) for the public GitHub Pages build.
+- A personal GIF preview is available only in the local Vite development environment (`npm run dev`). It reads the latest timestamp from KMONI's `latest.json` endpoint and displays the original `jma_s` (realtime intensity) or `acmap_s` (maximum acceleration) GIF directly from the NIED host. It does not proxy, store, decode, or redistribute the image, and the preview UI is excluded from the production build.
+- These image URLs are service-internal endpoints rather than a documented public numerical-data API. NIED's [KMONI usage guidance](https://www.kyoshin.bosai.go.jp/ja/about_kmoni/) should be checked before changing how the content is used. The preview does not extract observation-point values from image colors.
 
 ## Progressive Web App
 
