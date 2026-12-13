@@ -89,11 +89,8 @@ app.innerHTML = `
           <span><i class="legend-dot intensity-5"></i> 震度5弱</span>
           <span><i class="legend-dot intensity-6"></i> 震度6弱</span>
           <span><i class="legend-dot intensity-7"></i> 震度7</span>
-          <span><i class="legend-dot station-knet"></i> K-NET</span>
-          <span><i class="legend-dot station-kiknet"></i> KiK-net</span>
-          <span><i class="legend-dot station-unknown"></i> 種別不明</span>
         </div>
-        <p class="map-caption">大きな丸印は地震情報の震源座標です。小さな点は観測点の位置です。通常はK-NET／KiK-netの種別色で表示し、ローカル開発環境でKMONI画像色を取得できた場合は、その色を地図上の各地点に反映します。画像色は参考表示であり、公式の震度数値ではありません。地図 © OpenStreetMap contributors。</p>
+        <p class="map-caption">大きな丸印は地震情報の震源座標です。観測点はKMONI画像から色を取得できた地点だけ表示します。背景は都道府県境界のみのダーク表示です。境界データ: Natural Earth（Public Domain）。画像色の抽出はローカル開発環境限定で、公式の震度数値ではありません。</p>
       </section>
 
       <div class="side-column">
