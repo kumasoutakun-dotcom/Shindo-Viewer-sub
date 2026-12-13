@@ -153,21 +153,14 @@ export class EarthquakeMap {
 
   updateKmoniObservationColors(colors: ReadonlyMap<string, string>): number {
     this.kmoniSampledColors.clear();
-    for (const [code, color] of colors) {
+    for (const [key, color] of colors) {
       const values = color.match(/^rgb\((\d{1,3}), (\d{1,3}), (\d{1,3})\)$/);
       if (!values || values.slice(1).some((value) => Number(value) > 255)) continue;
-      this.kmoniSampledColors.set(code, color);
+      this.kmoniSampledColors.set(key, color);
     }
 
-    for (const point of this.kmoniObservationPoints) {
-      const marker = this.kmoniMarkerByCode.get(point.code);
-      if (!marker) continue;
-      const sampledColor = this.kmoniSampledColors.get(point.code);
-      marker.setStyle({
-        fillColor: sampledColor ?? observationPointColor(point.type),
-      });
-      marker.setPopupContent(this.kmoniObservationPopup(point, sampledColor));
-    }
+    // Render only stations for which the current KMONI frame supplied a color.
+    this.renderKmoniObservationPoints();
     return this.kmoniSampledColors.size;
   }
 
@@ -179,8 +172,9 @@ export class EarthquakeMap {
     for (const point of this.kmoniObservationPoints) {
       if (point.isSuspended) continue;
 
-      const sampledColor = this.kmoniSampledColors.get(point.code);
-      const markerColor = sampledColor ?? observationPointColor(point.type);
+      const sampledColor = this.kmoniSampledColors.get(`${point.type}:${point.code}`);
+      if (!sampledColor) continue;
+      const markerColor = sampledColor;
       const marker = L.circleMarker([point.latitude, point.longitude], {
         pane: 'kmoniObservationPointPane',
         radius: 2.8,
@@ -193,7 +187,7 @@ export class EarthquakeMap {
 
       marker.bindPopup(this.kmoniObservationPopup(point, sampledColor));
       marker.addTo(this.kmoniObservationMarkers);
-      this.kmoniMarkerByCode.set(point.code, marker);
+      this.kmoniMarkerByCode.set(`${point.type}:${point.code}`, marker);
     }
   }
 
