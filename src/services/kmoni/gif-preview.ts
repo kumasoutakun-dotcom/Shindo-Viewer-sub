@@ -331,10 +331,10 @@ export class KmoniGifPreview {
           if (!marker || x < 0 || y < 0 || x >= width || y >= height) return;
           const offset = (y * width + x) * 4;
           if (pixels[offset + 3] === 0) return;
-          marker.setAttribute('fill', `rgb(\${pixels[offset]}, \${pixels[offset + 1]}, \${pixels[offset + 2]})`);
+          marker.setAttribute('fill', `rgb(${pixels[offset]}, ${pixels[offset + 1]}, ${pixels[offset + 2]})`);
           sampled += 1;
         });
-        this.elements.samplingStatus.textContent = `画像色反映 \${sampled.toLocaleString('ja-JP')}地点`;
+        this.elements.samplingStatus.textContent = `画像色反映 ${sampled.toLocaleString('ja-JP')}地点`;
       } catch (error) {
         console.warn('KMONI image pixel sampling failed.', error);
         this.elements.samplingStatus.textContent = '色取得失敗（CORS制限等）';
