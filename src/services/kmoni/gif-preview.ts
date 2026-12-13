@@ -310,6 +310,7 @@ export class KmoniGifPreview {
     this.elements.samplingStatus.textContent = '画像の色を取得中…';
     const sampler = new Image();
     sampler.crossOrigin = 'anonymous';
+    sampler.referrerPolicy = 'no-referrer';
     this.samplingImage = sampler;
 
     sampler.onload = () => {
