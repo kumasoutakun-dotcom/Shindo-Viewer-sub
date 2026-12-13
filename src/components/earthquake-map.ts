@@ -64,6 +64,8 @@ export class EarthquakeMap {
   private markers = L.layerGroup();
   private intensityMarkers = L.layerGroup();
   private kmoniObservationMarkers = L.layerGroup();
+  private kmoniObservationPoints: KmoniObservationPoint[] = [];
+  private kmoniSampledColors = new Map<string, string>();
   private markerByKey = new Map<string, L.CircleMarker>();
 
   constructor(private readonly elementId: string) {}
@@ -142,21 +144,41 @@ export class EarthquakeMap {
   }
 
   updateKmoniObservationPoints(points: KmoniObservationPoint[]): number {
+    this.kmoniObservationPoints = points;
     if (!this.map) return 0;
+    this.renderKmoniObservationPoints();
+    return points.filter((point) => !point.isSuspended).length;
+  }
+
+  updateKmoniObservationColors(colors: ReadonlyMap<string, string>): number {
+    this.kmoniSampledColors.clear();
+    for (const [code, color] of colors) {
+      const values = color.match(/^rgb\\((\\d{1,3}), (\\d{1,3}), (\\d{1,3})\\)$/);
+      if (!values || values.slice(1).some((value) => Number(value) > 255)) continue;
+      this.kmoniSampledColors.set(code, color);
+    }
+
+    if (this.map) this.renderKmoniObservationPoints();
+    return this.kmoniSampledColors.size;
+  }
+
+  private renderKmoniObservationPoints(): void {
+    if (!this.map) return;
     this.kmoniObservationMarkers.clearLayers();
 
-    let visibleCount = 0;
-    for (const point of points) {
+    for (const point of this.kmoniObservationPoints) {
       if (point.isSuspended) continue;
 
+      const sampledColor = this.kmoniSampledColors.get(point.code);
+      const markerColor = sampledColor ?? observationPointColor(point.type);
       const marker = L.circleMarker([point.latitude, point.longitude], {
         pane: 'kmoniObservationPointPane',
         radius: 2.8,
         color: '#ffffff',
         weight: 0.7,
         opacity: 0.9,
-        fillColor: observationPointColor(point.type),
-        fillOpacity: 0.86,
+        fillColor: markerColor,
+        fillOpacity: 0.9,
       });
 
       const network = point.type === 'kiK_net'
@@ -167,6 +189,9 @@ export class EarthquakeMap {
       const imageCoordinate = point.imagePoint
         ? `画像上の座標 ${point.imagePoint.x}, ${point.imagePoint.y}`
         : '画像上の座標 未割当';
+      const sampledColorInfo = sampledColor
+        ? `<span>KMONI画像色（参考） ${escapeHtml(sampledColor)}</span>`
+        : '<span>画像色未取得（種別色で表示）</span>';
 
       marker.bindPopup(
         `<div class="quake-popup">
@@ -175,15 +200,13 @@ export class EarthquakeMap {
           <span>${escapeHtml(point.region)}${point.subRegion ? ` · ${escapeHtml(point.subRegion)}` : ''}</span>
           <span>位置 ${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}</span>
           <span>${escapeHtml(imageCoordinate)}</span>
-          <span>観測点の位置情報です。リアルタイム震度は表示していません。</span>
+          ${sampledColorInfo}
+          <span>画像から読み取った参考色です。公式の震度数値ではありません。</span>
         </div>`,
       );
 
       marker.addTo(this.kmoniObservationMarkers);
-      visibleCount += 1;
     }
-
-    return visibleCount;
   }
 
   updateIntensityObservations(observations: RealtimeIntensityObservation[]): void {
