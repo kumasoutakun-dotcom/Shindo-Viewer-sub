@@ -66,6 +66,7 @@ export class EarthquakeMap {
   private kmoniObservationMarkers = L.layerGroup();
   private kmoniObservationPoints: KmoniObservationPoint[] = [];
   private kmoniSampledColors = new Map<string, string>();
+  private kmoniMarkerByCode = new Map<string, L.CircleMarker>();
   private markerByKey = new Map<string, L.CircleMarker>();
 
   constructor(private readonly elementId: string) {}
@@ -158,13 +159,22 @@ export class EarthquakeMap {
       this.kmoniSampledColors.set(code, color);
     }
 
-    if (this.map) this.renderKmoniObservationPoints();
+    for (const point of this.kmoniObservationPoints) {
+      const marker = this.kmoniMarkerByCode.get(point.code);
+      if (!marker) continue;
+      const sampledColor = this.kmoniSampledColors.get(point.code);
+      marker.setStyle({
+        fillColor: sampledColor ?? observationPointColor(point.type),
+      });
+      marker.setPopupContent(this.kmoniObservationPopup(point, sampledColor));
+    }
     return this.kmoniSampledColors.size;
   }
 
   private renderKmoniObservationPoints(): void {
     if (!this.map) return;
     this.kmoniObservationMarkers.clearLayers();
+    this.kmoniMarkerByCode.clear();
 
     for (const point of this.kmoniObservationPoints) {
       if (point.isSuspended) continue;
@@ -181,32 +191,34 @@ export class EarthquakeMap {
         fillOpacity: 0.9,
       });
 
-      const network = point.type === 'kiK_net'
-        ? 'KiK-net'
-        : point.type === 'k_NET'
-          ? 'K-NET'
-          : '種別不明';
-      const imageCoordinate = point.imagePoint
-        ? `画像上の座標 ${point.imagePoint.x}, ${point.imagePoint.y}`
-        : '画像上の座標 未割当';
-      const sampledColorInfo = sampledColor
-        ? `<span>KMONI画像色（参考） ${escapeHtml(sampledColor)}</span>`
-        : '<span>画像色未取得（種別色で表示）</span>';
-
-      marker.bindPopup(
-        `<div class="quake-popup">
-          <strong>${escapeHtml(point.name)}</strong>
-          <span>${escapeHtml(network)} · ${escapeHtml(point.code)}</span>
-          <span>${escapeHtml(point.region)}${point.subRegion ? ` · ${escapeHtml(point.subRegion)}` : ''}</span>
-          <span>位置 ${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}</span>
-          <span>${escapeHtml(imageCoordinate)}</span>
-          ${sampledColorInfo}
-          <span>画像から読み取った参考色です。公式の震度数値ではありません。</span>
-        </div>`,
-      );
-
+      marker.bindPopup(this.kmoniObservationPopup(point, sampledColor));
       marker.addTo(this.kmoniObservationMarkers);
+      this.kmoniMarkerByCode.set(point.code, marker);
     }
+  }
+
+  private kmoniObservationPopup(point: KmoniObservationPoint, sampledColor?: string): string {
+    const network = point.type === 'kiK_net'
+      ? 'KiK-net'
+      : point.type === 'k_NET'
+        ? 'K-NET'
+        : '種別不明';
+    const imageCoordinate = point.imagePoint
+      ? `画像上の座標 ${point.imagePoint.x}, ${point.imagePoint.y}`
+      : '画像上の座標 未割当';
+    const sampledColorInfo = sampledColor
+      ? `<span>KMONI画像色（参考） ${escapeHtml(sampledColor)}</span>`
+      : '<span>画像色未取得（種別色で表示）</span>';
+
+    return `<div class="quake-popup">
+      <strong>${escapeHtml(point.name)}</strong>
+      <span>${escapeHtml(network)} · ${escapeHtml(point.code)}</span>
+      <span>${escapeHtml(point.region)}${point.subRegion ? ` · ${escapeHtml(point.subRegion)}` : ''}</span>
+      <span>位置 ${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}</span>
+      <span>${escapeHtml(imageCoordinate)}</span>
+      ${sampledColorInfo}
+      <span>画像から読み取った参考色です。公式の震度数値ではありません。</span>
+    </div>`;
   }
 
   updateIntensityObservations(observations: RealtimeIntensityObservation[]): void {
