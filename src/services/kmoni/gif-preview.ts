@@ -26,8 +26,6 @@ interface MappedObservationPoint {
 const REFRESH_INTERVAL_MS = 2_000;
 const MAX_LOOKBACK_SECONDS = 20;
 const IMAGE_BASE_URL = 'https://www.lmoni.bosai.go.jp/img_svr/data/map_img/RealTimeImg/';
-const IMAGE_POINT_REFERENCE_WIDTH = 400;
-const IMAGE_POINT_REFERENCE_HEIGHT = 400;
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 function getJstTimestamp(offsetSeconds = 0): string {
@@ -185,12 +183,13 @@ export class KmoniGifPreview {
 
   setObservationPoints(points: KmoniObservationPoint[]): void {
     this.observationPoints = points;
+    // imagePointはKMONI画像上のピクセル座標。表示サイズに合わせた再スケーリングはしない。
     this.mappedPoints = points
       .filter((point) => !point.isSuspended && point.imagePoint !== null)
       .map((point) => ({
         point,
-        x: (point.imagePoint?.x ?? 0) * (this.elements.image.naturalWidth || IMAGE_POINT_REFERENCE_WIDTH) / IMAGE_POINT_REFERENCE_WIDTH,
-        y: (point.imagePoint?.y ?? 0) * (this.elements.image.naturalHeight || IMAGE_POINT_REFERENCE_HEIGHT) / IMAGE_POINT_REFERENCE_HEIGHT,
+        x: point.imagePoint?.x ?? 0,
+        y: point.imagePoint?.y ?? 0,
       }));
 
     const activeCount = points.filter((point) => !point.isSuspended).length;
@@ -272,14 +271,6 @@ export class KmoniGifPreview {
     }
 
     this.overlayRenderKey = renderKey;
-    const scaleX = width / IMAGE_POINT_REFERENCE_WIDTH;
-    const scaleY = height / IMAGE_POINT_REFERENCE_HEIGHT;
-    this.mappedPoints = this.mappedPoints.map((entry) => ({
-      ...entry,
-      x: (entry.point.imagePoint?.x ?? 0) * scaleX,
-      y: (entry.point.imagePoint?.y ?? 0) * scaleY,
-    }));
-
     this.elements.stationOverlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const fragment = document.createDocumentFragment();
     for (const entry of this.mappedPoints) {
@@ -300,7 +291,9 @@ export class KmoniGifPreview {
 
   private updateOverlayVisibility(): void {
     const hasPoints = this.mappedPoints.length > 0;
-    const visible = this.overlayVisible && hasPoints && this.elements.image.naturalWidth > 0;
+    // 観測点座標データはリアルタイム震度画像用。最大加速度画像には重ねない。
+    const visible = this.overlayVisible && hasPoints &&
+      this.imageKind === 'jma_s' && this.elements.image.naturalWidth > 0;
     if (visible) this.elements.stationOverlay.removeAttribute('hidden');
     else this.elements.stationOverlay.setAttribute('hidden', '');
     this.elements.overlayToggle.setAttribute('aria-pressed', String(this.overlayVisible));
