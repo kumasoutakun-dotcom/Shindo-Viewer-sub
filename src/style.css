@@ -93,6 +93,9 @@ h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .intensity-1 { background: #8cc9e8; } .intensity-2 { background: #6dbb76; } .intensity-3 { background: #f1d35c; } .intensity-4 { background: #ee9b4c; } .intensity-5 { background: #d86c72; }
+.station-knet { background: #c87536; }
+.station-kiknet { background: #3979b8; }
+.station-unknown { background: #858995; }
 .side-column { display: grid; gap: 18px; }
 .info-panel { padding: 18px; }
 .quake-list { margin-top: 12px; }

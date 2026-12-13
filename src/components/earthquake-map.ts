@@ -17,6 +17,12 @@ function escapeHtml(value: string): string {
   });
 }
 
+function observationPointColor(type: string): string {
+  if (type === 'k_NET') return '#c87536';
+  if (type === 'kiK_net') return '#3979b8';
+  return '#858995';
+}
+
 function intensityColor(value: string): string {
   const colors: Record<string, string> = {
     '0': '#91a9bd',
@@ -149,7 +155,7 @@ export class EarthquakeMap {
         color: '#ffffff',
         weight: 0.7,
         opacity: 0.9,
-        fillColor: '#52657a',
+        fillColor: observationPointColor(point.type),
         fillOpacity: 0.86,
       });
 

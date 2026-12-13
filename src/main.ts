@@ -87,8 +87,11 @@ app.innerHTML = `
           <span><i class="legend-dot intensity-5"></i> 震度5弱</span>
           <span><i class="legend-dot intensity-6"></i> 震度6弱</span>
           <span><i class="legend-dot intensity-7"></i> 震度7</span>
+          <span><i class="legend-dot station-knet"></i> K-NET</span>
+          <span><i class="legend-dot station-kiknet"></i> KiK-net</span>
+          <span><i class="legend-dot station-unknown"></i> 種別不明</span>
         </div>
-        <p class="map-caption">大きな丸印は地震情報の震源座標です。灰色の小さな点は観測点の位置を示しますが、現在の揺れや震度を表すものではありません。地図 © OpenStreetMap contributors。</p>
+        <p class="map-caption">大きな丸印は地震情報の震源座標です。小さな点は観測点の位置を示し、色はK-NET／KiK-netの種別を表します。観測点マーカーの色は現在の揺れや震度を表しません。地図 © OpenStreetMap contributors。</p>
       </section>
 
       <div class="side-column">
