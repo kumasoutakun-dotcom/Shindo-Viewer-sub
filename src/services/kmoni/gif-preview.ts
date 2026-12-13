@@ -133,12 +133,14 @@ export class KmoniGifPreview {
     }
 
     try {
+      // Prevent a stalled cross-origin request from leaving the preview in a checking state.
       const response = await fetch(LATEST_URL, {
         method: 'GET',
         cache: 'no-store',
         mode: 'cors',
         credentials: 'omit',
         headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(10_000),
       });
 
       if (!response.ok) {
@@ -165,7 +167,11 @@ export class KmoniGifPreview {
         this.updateFreshnessStatus(date);
       }
     } catch (error) {
-      const detail = error instanceof Error ? error.message : '原因不明のエラー';
+      const detail = error instanceof DOMException && error.name === 'TimeoutError'
+        ? '最新時刻JSONの応答が10秒以内にありませんでした。通信先または通信環境を確認してください。'
+        : error instanceof Error
+          ? error.message
+          : '原因不明のエラー';
       this.setStatus('取得エラー', detail, true);
     } finally {
       this.loading = false;
