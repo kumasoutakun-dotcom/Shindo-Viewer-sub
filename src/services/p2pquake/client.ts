@@ -1,4 +1,4 @@
-import type { QuakeEvent, SourceStatus, TsunamiArea } from '../types';
+import type { QuakeEvent, SourceStatus, TsunamiArea, UserquakeEvaluation } from '../types';
 
 type JsonRecord = Record<string, unknown>;
 const HTTP_URL = 'https://api.p2pquake.net/v2/history?codes=551&limit=10';
@@ -42,6 +42,26 @@ function intensity(value: unknown): string {
   return scale === null ? '不明' : values[scale] ?? '不明';
 }
 
+function userquakeEvaluationFromP2P(value: unknown): UserquakeEvaluation | null {
+  const raw = record(value);
+  if (numeric(raw.code) !== 9611) return null;
+
+  const count = numeric(raw.count);
+  const confidence = numeric(raw.confidence);
+  if (
+    count === null || !Number.isInteger(count) || count < 0 ||
+    confidence === null || confidence < 0 || confidence > 1
+  ) return null;
+
+  return {
+    count,
+    confidence,
+    startedAt: text(raw.started_at),
+    updatedAt: text(raw.updated_at),
+    evaluatedAt: text(raw.time),
+  };
+}
+
 function quakeFromP2P(value: unknown): QuakeEvent | null {
   const raw = record(value);
   if (numeric(raw.code) !== 551) return null;
@@ -77,6 +97,7 @@ export interface P2PHandlers {
   onQuake(quake: QuakeEvent): void;
   onSeed(quakes: QuakeEvent[]): void;
   onTsunami(areas: TsunamiArea[], cancelled: boolean): void;
+  onUserquakeEvaluation(evaluation: UserquakeEvaluation): void;
   onDetection(): void;
 }
 
@@ -94,6 +115,7 @@ export class P2PQuakeClient {
     this.stopped = false;
     this.setStatus('connecting', '履歴取得・WebSocket接続中');
     void this.loadHistory();
+    void this.loadUserquakeHistory();
     this.connect();
   }
 
@@ -126,6 +148,30 @@ export class P2PQuakeClient {
       this.handlers.onSeed(quakes);
     } catch (error) {
       this.setStatus('error', error instanceof Error ? error.message : '履歴取得エラー');
+    }
+  }
+
+  private async loadUserquakeHistory(): Promise<void> {
+    try {
+      const response = await fetch(
+        'https://api.p2pquake.net/v2/history?codes=9611&limit=10',
+        { cache: 'no-store' },
+      );
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data: unknown = await response.json();
+      if (!Array.isArray(data)) return;
+
+      const evaluations = data
+        .map(userquakeEvaluationFromP2P)
+        .filter((item): item is UserquakeEvaluation => item !== null);
+      if (!evaluations.length) return;
+
+      evaluations.sort((a, b) =>
+        parseTime(b.evaluatedAt) - parseTime(a.evaluatedAt)
+      );
+      this.handlers.onUserquakeEvaluation(evaluations[0]);
+    } catch {
+      // This optional history feed must not mark the main P2P connection as failed.
     }
   }
 
@@ -182,9 +228,23 @@ export class P2PQuakeClient {
           this.handlers.onTsunami(areas, raw.cancelled === true);
         } else if (code === 554) {
           this.handlers.onDetection();
+        } else if (code === 9611) {
+          const evaluation = userquakeEvaluationFromP2P(raw);
+          if (evaluation) this.handlers.onUserquakeEvaluation(evaluation);
         }
 
-        this.setStatus('connected', code ? `情報コード ${code} を受信` : 'データ受信', Date.now());
+        const details: Record<number, string> = {
+          551: '地震情報を受信',
+          552: '津波情報を受信',
+          554: '緊急地震速報の発表検出',
+          561: '地震感知情報を受信',
+          9611: '地震感知情報の解析結果を受信',
+        };
+        this.setStatus(
+          'connected',
+          code ? (details[code] ?? `情報コード ${code} を受信`) : 'データ受信',
+          Date.now(),
+        );
       };
 
       socket.onerror = () => this.setStatus('error', 'WebSocket通信エラー');

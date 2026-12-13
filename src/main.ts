@@ -107,6 +107,22 @@ app.innerHTML = `
           </div>
         </section>
 
+        <section class="panel info-panel userquake-panel" aria-labelledby="userquake-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">COMMUNITY SHAKING REPORTS · P2P</p>
+              <h2 id="userquake-title">地震感知情報</h2>
+            </div>
+            <span class="status-label muted" id="userquake-badge">未取得</span>
+          </div>
+          <div id="userquake-content" class="empty-state compact">
+            P2P地震情報の感知報告の解析結果を取得しています。
+          </div>
+          <p class="source-note">
+            P2P参加者による感知報告の集計です。KMONIの観測点データ、気象庁発表の震度、地震発生確率ではありません。
+          </p>
+        </section>
+
         <section class="panel info-panel">
           <div class="section-heading">
             <div>
@@ -338,6 +354,42 @@ function renderTsunami(snapshot: TsunamiSnapshot | null): void {
   `;
 }
 
+function renderUserquakeEvaluation(
+  evaluation: AppState['userquakeEvaluation'],
+): void {
+  const badge = document.querySelector<HTMLElement>('#userquake-badge');
+  const content = document.querySelector<HTMLElement>('#userquake-content');
+  if (!badge || !content) return;
+
+  if (!evaluation) {
+    badge.textContent = '未取得';
+    badge.className = 'status-label muted';
+    content.className = 'empty-state compact';
+    content.textContent = 'P2P地震情報の感知報告の解析結果を取得しています。';
+    return;
+  }
+
+  badge.textContent = evaluation.count > 0 ? '感知報告あり' : '報告なし';
+  badge.className = `status-label ${evaluation.count > 0 ? 'warning' : 'muted'}`;
+
+  const confidenceText = `${(evaluation.confidence * 100).toFixed(2)}%`;
+  const updated = evaluation.updatedAt || evaluation.evaluatedAt || evaluation.startedAt;
+  content.className = 'userquake-content';
+  content.innerHTML = `
+    <div class="userquake-stats">
+      <div class="userquake-stat">
+        <strong>${evaluation.count.toLocaleString('ja-JP')}</strong>
+        <span>感知報告件数</span>
+      </div>
+      <div class="userquake-stat">
+        <strong>${evaluation.confidence > 0 ? escapeHtml(confidenceText) : '—'}</strong>
+        <span>解析の適合率指標</span>
+      </div>
+    </div>
+    ${updated ? `<p class="updated-time">最終評価更新: ${escapeHtml(displayTime(updated))}</p>` : ''}
+  `;
+}
+
 function renderSources(state: AppState): void {
   const list = document.querySelector<HTMLElement>('#source-list');
   if (!list) return;
@@ -357,6 +409,7 @@ function render(state: AppState): void {
   renderQuakes(state.earthquakes);
   earthquakeMap.update(state.earthquakes);
   renderTsunami(state.tsunami);
+  renderUserquakeEvaluation(state.userquakeEvaluation);
   renderSources(state);
 }
 
@@ -387,6 +440,7 @@ const p2p = new P2PQuakeClient({
     // P2P tsunami events are retained as a separate source signal.
     // The displayed national snapshot remains the richer Wolfx/JMA feed.
   },
+  onUserquakeEvaluation: (evaluation) => store.setUserquakeEvaluation(evaluation),
   onDetection: () => {
     const current = store.getState().sources.p2pquake;
     store.setSource({

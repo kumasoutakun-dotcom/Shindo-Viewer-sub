@@ -72,9 +72,18 @@ export interface TsunamiSnapshot {
   areas: TsunamiArea[];
 }
 
+export interface UserquakeEvaluation {
+  count: number;
+  confidence: number;
+  startedAt: string;
+  updatedAt: string;
+  evaluatedAt: string;
+}
+
 export interface AppState {
   eew: EewEvent | null;
   earthquakes: QuakeEvent[];
   tsunami: TsunamiSnapshot | null;
+  userquakeEvaluation: UserquakeEvaluation | null;
   sources: Record<SourceId, SourceStatus>;
 }

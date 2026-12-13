@@ -5,12 +5,14 @@ import type {
   SourceId,
   SourceStatus,
   TsunamiSnapshot,
+  UserquakeEvaluation,
 } from './types';
 
 const initialState: AppState = {
   eew: null,
   earthquakes: [],
   tsunami: null,
+  userquakeEvaluation: null,
   sources: {
     wolfx: { id: 'wolfx', label: 'Wolfx API', state: 'connecting' },
     p2pquake: { id: 'p2pquake', label: 'P2P地震情報', state: 'connecting' },
@@ -61,6 +63,10 @@ export class AppStore {
 
   setTsunami(tsunami: TsunamiSnapshot): void {
     this.publish({ tsunami });
+  }
+
+  setUserquakeEvaluation(userquakeEvaluation: UserquakeEvaluation): void {
+    this.publish({ userquakeEvaluation });
   }
 
   setWolfxQuakes(quakes: QuakeEvent[]): void {

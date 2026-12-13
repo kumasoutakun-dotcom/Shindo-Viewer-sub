@@ -12,7 +12,7 @@ Ranrog Lite を参考に、ブラウザーで動作する地震情報・震度�
 ## Data sources
 
 - [Wolfx Open API](https://wolfx.jp/docs/open-api): 気象庁の緊急地震速報、地震情報、津波情報を取得します。速報は参考表示であり、公式の警報・避難情報を置き換えません。
-- [P2P地震情報 JSON API v2](https://www.p2pquake.com/develop/json_api_v2/): 地震情報・津波予報・ユーザーの地震感知情報を取得します。緊急地震速報の情報は配信品質等の保証がないため、このアプリでは警報表示の主系統にしません。
+- [P2P地震情報 JSON API v2](https://www.p2pquake.com/develop/json_api_v2/): 地震情報・津波予報・ユーザーの地震感知情報とその解析結果を取得します。緊急地震速報の情報は配信品質等の保証がないため、このアプリでは警報表示の主系統にしません。
 - [OpenStreetMap](https://www.openstreetmap.org/copyright): 震源マップの背景地図。地図上に帰属表示を行い、タイルの利用条件に従います。
 
 ## Project principles
@@ -50,3 +50,10 @@ npm run build
 ```
 
 GitHub Pages is deployed from the `main` branch using GitHub Actions.
+
+
+## Community shaking reports
+
+- P2P API code 9611 provides evaluation results for user-submitted shaking reports. The app displays the report count, the API's precision metric, and its last evaluation update time.
+- This is a community report signal. It is not a KMONI station measurement, an official JMA seismic intensity announcement, or an earthquake probability.
+- The initial history lookup uses the documented `codes=9611` filter, and subsequent updates arrive through the existing P2P WebSocket connection.
